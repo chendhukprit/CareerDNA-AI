@@ -1,0 +1,266 @@
+{
+  "questions": [
+    {
+      "category": "WORK PREFERENCES",
+      "question": "Which type of work do you enjoy most?",
+      "description": "Think about the kind of tasks that naturally hold your attention.",
+      "options": [
+        [
+          "Building software",
+          "Create applications and solve technical challenges.",
+          "⌘"
+        ],
+        [
+          "Analyzing data",
+          "Find patterns and draw insights.",
+          "▥"
+        ],
+        [
+          "Designing interfaces",
+          "Create useful and attractive digital experiences.",
+          "✦"
+        ],
+        [
+          "Managing people/projects",
+          "Organize work and coordinate teams.",
+          "◎"
+        ]
+      ]
+    },
+    {
+      "category": "PERSONAL INTERESTS",
+      "question": "Which activity interests you more?",
+      "description": "Choose the activity you would be happiest spending time on.",
+      "options": [
+        [
+          "Solving coding problems",
+          "Solve challenges using logic and code.",
+          "⌘"
+        ],
+        [
+          "Finding patterns in data",
+          "Discover useful connections in information.",
+          "▥"
+        ],
+        [
+          "Creating attractive designs",
+          "Turn ideas into visual experiences.",
+          "✦"
+        ],
+        [
+          "Communicating with people",
+          "Share ideas and work with others.",
+          "◎"
+        ]
+      ]
+    },
+    {
+      "category": "PROBLEM SOLVING",
+      "question": "How do you usually solve a difficult problem?",
+      "description": "Choose what feels most natural to you.",
+      "options": [
+        [
+          "Break it into logical steps",
+          "Solve the problem systematically.",
+          "⌘"
+        ],
+        [
+          "Study the available information",
+          "Review facts before deciding.",
+          "▥"
+        ],
+        [
+          "Try creative approaches",
+          "Experiment with fresh ideas.",
+          "✦"
+        ],
+        [
+          "Discuss it with others",
+          "Exchange perspectives and solve together.",
+          "◎"
+        ]
+      ]
+    },
+    {
+      "category": "CAREER EXPLORATION",
+      "question": "Which area would you like to learn more about?",
+      "description": "Pick the field you are most curious to explore.",
+      "options": [
+        [
+          "Artificial Intelligence",
+          "Build intelligent tools and applications.",
+          "⌘"
+        ],
+        [
+          "Data Science",
+          "Turn data into insights.",
+          "▥"
+        ],
+        [
+          "UI/UX Design",
+          "Design digital products around people.",
+          "✦"
+        ],
+        [
+          "Business & Management",
+          "Plan, lead and coordinate projects.",
+          "◎"
+        ]
+      ]
+    },
+    {
+      "category": "PERSONAL STRENGTHS",
+      "question": "What is your strongest quality?",
+      "description": "Choose the strength that best describes you.",
+      "options": [
+        [
+          "Logical thinking",
+          "Reason carefully and solve complex tasks.",
+          "⌘"
+        ],
+        [
+          "Analytical thinking",
+          "Understand details and identify patterns.",
+          "▥"
+        ],
+        [
+          "Creativity",
+          "Imagine possibilities and develop ideas.",
+          "✦"
+        ],
+        [
+          "Communication",
+          "Express ideas clearly and connect with people.",
+          "◎"
+        ]
+      ]
+    }
+  ],
+  "certificateSuggestions": [
+    {
+      "id": "fcc-web",
+      "name": "Responsive Web Design",
+      "provider": "freeCodeCamp",
+      "description": "Learn HTML, CSS and responsive web development.",
+      "url": "https://www.freecodecamp.org/learn/2022/responsive-web-design/",
+      "note": "Free learning and certificate."
+    },
+    {
+      "id": "ms-ai",
+      "name": "Azure AI Fundamentals",
+      "provider": "Microsoft",
+      "description": "Learn artificial intelligence fundamentals.",
+      "url": "https://learn.microsoft.com/credentials/certifications/azure-ai-fundamentals/",
+      "note": "Learning is free; certification exam may have a fee."
+    },
+    {
+      "id": "ibm-ai",
+      "name": "Artificial Intelligence Fundamentals",
+      "provider": "IBM SkillsBuild",
+      "description": "Learn AI concepts and applications.",
+      "url": "https://skillsbuild.org/",
+      "note": "Check the platform for current free credentials."
+    },
+    {
+      "id": "python",
+      "name": "Python Learning",
+      "provider": "Cisco Networking Academy",
+      "description": "Improve your Python programming skills.",
+      "url": "https://www.netacad.com/",
+      "note": "Check available courses and certificates."
+    },
+    {
+      "id": "aws-cloud",
+      "name": "AWS Cloud Practitioner",
+      "provider": "Amazon Web Services",
+      "description": "Understand cloud computing fundamentals.",
+      "url": "https://aws.amazon.com/certification/certified-cloud-practitioner/",
+      "note": "Certification exam has a fee."
+    }
+  ],
+  "resources": [
+    {
+      "keys": [
+        "data structure",
+        "dsa",
+        "algorithm"
+      ],
+      "name": "Data Structures and Algorithms",
+      "provider": "GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/data-structures/"
+    },
+    {
+      "keys": [
+        "generative ai",
+        "genai",
+        "artificial intelligence",
+        " ai"
+      ],
+      "name": "AI and Generative AI Learning",
+      "provider": "Microsoft Learn",
+      "url": "https://learn.microsoft.com/training/"
+    },
+    {
+      "keys": [
+        "react"
+      ],
+      "name": "Learn React",
+      "provider": "React Official Documentation",
+      "url": "https://react.dev/learn"
+    },
+    {
+      "keys": [
+        "docker"
+      ],
+      "name": "Docker Getting Started",
+      "provider": "Docker Documentation",
+      "url": "https://docs.docker.com/get-started/"
+    },
+    {
+      "keys": [
+        "python"
+      ],
+      "name": "Python Beginner Guide",
+      "provider": "Python.org",
+      "url": "https://www.python.org/about/gettingstarted/"
+    },
+    {
+      "keys": [
+        "sql",
+        "database"
+      ],
+      "name": "SQL Tutorial",
+      "provider": "W3Schools",
+      "url": "https://www.w3schools.com/sql/"
+    },
+    {
+      "keys": [
+        "html",
+        "css",
+        "web development"
+      ],
+      "name": "Web Development Learning",
+      "provider": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Learn"
+    },
+    {
+      "keys": [
+        "machine learning",
+        " ml",
+        "data science"
+      ],
+      "name": "Machine Learning Resources",
+      "provider": "Google for Developers",
+      "url": "https://developers.google.com/machine-learning"
+    },
+    {
+      "keys": [
+        "ui/ux",
+        "design"
+      ],
+      "name": "UX Design Learning",
+      "provider": "Google UX Design",
+      "url": "https://grow.google/certificates/ux-design/"
+    }
+  ]
+}

@@ -156,4 +156,19 @@ function Assessment() {
                 ...styles.option,
                 background:
                   answers[currentQuestion]?.text === option.text
-                    ? "#256
+                    ? "#2563eb" : "#fff",
+                color: answers[currentQuestion]?.text === option.text ? "#fff" : "#172542"
+              }}
+            >{option.text}</button>
+          ))}
+        </div>
+        <button style={styles.next} disabled={!answers[currentQuestion]} onClick={nextQuestion}>Continue</button>
+      </div>
+    </div>
+  )
+}
+const styles = {
+ container:{padding:20},card:{maxWidth:720,margin:"auto"},progress:{fontWeight:600},
+ option:{display:"block",padding:14,marginBottom:8},next:{padding:14},career:{fontWeight:700},resultText:{fontSize:16}
+}
+export default Assessment

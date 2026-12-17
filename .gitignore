@@ -1,0 +1,28 @@
+# Local configuration and private keys
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+*.local
+# Private application data
+*.sqlite*
+*.db
+*.db-*
+*.pdf
+uploads/
+backups/
+*.bak
+*.log
+# Dependencies and build/test output
+node_modules/
+dist/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.playwright/
+coverage/

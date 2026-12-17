@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Fragment } from "react";
-import ResumeAnalyzer from "./ResumeAnalyzer";
+import RoleSummary from "./RoleSummary";
+
+import Workspace from "./Workspace"
+import React, { useState } from "react";
+
+
 import "./App.css";
 
 const questions = [
@@ -104,6 +107,9 @@ const certificateSuggestions = [
   }
 ];
 
+certificateSuggestions.push(
+ ...[["SAP Learning","https://learning.sap.com/","Enterprise software"],["NPTEL","https://nptel.ac.in/","Engineering"],["SWAYAM","https://swayam.gov.in/","Multi-disciplinary"],["AWS Skill Builder","https://skillbuilder.aws/","Cloud computing"]].map(([provider,url,description])=>({id:provider,name:provider+" catalogue",url,provider,description,note:"Check provider for fees, level, duration and credential type."}))
+)
 const resources = [
   {
     keys: ["data structure", "dsa", "algorithm"],
@@ -161,117 +167,35 @@ const resources = [
   }
 ];
 
+resources.push(...[
+ ["Power BI","Microsoft Learn","https://learn.microsoft.com/en-us/power-bi/fundamentals/desktop-getting-started"],
+ ["Git","Pro Git","https://git-scm.com/book/en/v2/Getting-Started-About-Version-Control"],
+ ["JavaScript","MDN","https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"],
+ ["PostgreSQL","PostgreSQL","https://www.postgresql.org/docs/current/tutorial.html"],
+ ["Pandas","pandas","https://pandas.pydata.org/docs/getting_started/index.html"],
+ ["NumPy","NumPy","https://numpy.org/doc/stable/user/absolute_beginners.html"]
+].map(([skill,provider,url])=>({name:skill+" guide",provider,url,keys:[skill.toLowerCase()]})))
 function getResource(skill) {
   const value = String(skill || "").toLowerCase();
 
   return (
-    resources.find(resource =>
+    resources.find(resource=>resource.keys.includes(value)) || resources.find(resource =>
       resource.keys.some(key => value.includes(key))
     ) || {
       name: `Explore ${skill}`,
       provider: "Microsoft Learn",
-      url: "https://learn.microsoft.com/training/"
+      url: "https://learn.microsoft.com/en-us/training/browse/?terms="+encodeURIComponent(skill)
     }
   );
 }
 
-function App() {
-  const [page, setPage] = useState("resume");
-  const [resumeData, setResumeData] = useState(null);
-  const [assessmentData, setAssessmentData] = useState(null);
+function App(){return <Workspace Assessment={Assessment} library={{resources,certificateSuggestions,getResource}}/>}
 
-  const loadData = () => {
-    try {
-      setResumeData(
-        JSON.parse(localStorage.getItem("careerDNAResume") || "null")
-      );
-    } catch {
-      setResumeData(null);
-    }
-
-    try {
-      setAssessmentData(
-        JSON.parse(localStorage.getItem("careerDNAAssessment") || "null")
-      );
-    } catch {
-      setAssessmentData(null);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-
-    const update = () => loadData();
-
-    window.addEventListener("careerDNAResumeUpdated", update);
-
-    return () => {
-      window.removeEventListener("careerDNAResumeUpdated", update);
-    };
-  }, []);
-
-  const navigate = target => {
-    loadData();
-    setPage(target);
-  };
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => navigate("resume")}>
-          <span className="brand-mark">CD</span>
-          <span>CareerDNA <strong>AI</strong></span>
-        </button>
-
-        <nav className="main-nav">
-          <button
-            className={`nav-link ${page === "resume" ? "active" : ""}`}
-            onClick={() => navigate("resume")}
-          >
-            Resume Analyzer
-          </button>
-
-          <button
-            className={`nav-link ${page === "assessment" ? "active" : ""}`}
-            onClick={() => navigate("assessment")}
-          >
-            Career Assessment
-          </button>
-
-          <button
-            className={`nav-link ${page === "dashboard" ? "active" : ""}`}
-            onClick={() => navigate("dashboard")}
-          >
-            Dashboard
-          </button>
-        </nav>
-      </header>
-
-      <main className="main-content">
-        {page === "resume" && <ResumeAnalyzer />}
-
-        {page === "assessment" && <Assessment />}
-
-        {page === "dashboard" && (
-          <Dashboard
-            resumeData={resumeData}
-            assessmentData={assessmentData}
-          />
-        )}
-      </main>
-
-      <footer className="site-footer">
-        <span>CareerDNA AI</span>
-        <span>Discover your strengths. Shape your direction.</span>
-      </footer>
-    </div>
-  );
-}
-
-function Assessment() {
+function Assessment(props) {
+ const {save,initial}=props;
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState([]);
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(initial || null);
 
   const question = questions[current];
 
@@ -353,51 +277,18 @@ function Assessment() {
       career: careers[best]
     };
 
-    localStorage.setItem(
-      "careerDNAAssessment",
-      JSON.stringify(data)
-    );
-
+    save({assessment:data});
     setResult(data);
   };
 
   if (result) {
     return (
       <section className="assessment-wrap">
-        <div className="result-card">
-          <div className="result-icon">✦</div>
+        <div className="result-card" aria-live="polite">
 
-          <p className="eyebrow">YOUR CAREERDNA PROFILE</p>
 
-          <h1>Your next direction starts here.</h1>
-
-          <p className="section-description">
-            Your strongest matching career area based on your answers:
-          </p>
-
-          <div className="career-result">
-            {result.career}
-          </div>
-
-          <h2 className="result-subtitle">Your interest profile</h2>
-
-          <div className="score-list">
-            {Object.entries(result.scores).map(([name, score]) => (
-              <div key={name}>
-                <div className="score-label">
-                  <span>
-                    {name[0].toUpperCase() + name.slice(1)}
-                  </span>
-                  <strong>{score} / 5</strong>
-                </div>
-
-                <div className="score-track">
-                  <span style={{ width: `${score * 20}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-
+          <p className="eyebrow">Initial career interest recommendation</p>
+          <RoleSummary {...props}/>
           <div className="result-actions">
             <button
               className="button-secondary"
@@ -410,22 +301,8 @@ function Assessment() {
               Retake assessment
             </button>
 
-            <button
-              className="button-primary"
-              onClick={() => {
-                window.dispatchEvent(
-                  new Event("careerDNAResumeUpdated")
-                );
-              }}
-            >
-              Result saved ✓
-            </button>
           </div>
 
-          <p className="result-note">
-            This is a simple rule-based interest profile, not a validated
-            psychometric test.
-          </p>
         </div>
       </section>
     );
@@ -436,7 +313,7 @@ function Assessment() {
       <div className="assessment-heading">
         <div>
           <p className="eyebrow">CAREER DISCOVERY</p>
-          <h1>Discover your career DNA</h1>
+          <h2>Discover your career DNA</h2>
           <p className="section-description">
             A short assessment to understand your interests and strengths.
           </p>
@@ -489,7 +366,7 @@ function Assessment() {
           ))}
         </div>
 
-        <div className="question-content">
+        <div className="question-content" aria-live="polite">
           <p className="eyebrow">{question.category}</p>
 
           <h2>{question.question}</h2>
@@ -509,7 +386,7 @@ function Assessment() {
                 onClick={() => choose(label)}
                 aria-pressed={answers[current] === label}
               >
-                <span className="answer-icon">{icon}</span>
+                <span aria-hidden="true" className="answer-icon">{icon}</span>
 
                 <span className="answer-copy">
                   <strong>{label}</strong>
@@ -534,7 +411,7 @@ function Assessment() {
           </button>
 
           <span className="save-hint">
-            Your answers stay in this session.
+            Your result saves to your account.
           </span>
 
           <button
@@ -549,7 +426,7 @@ function Assessment() {
             }}
           >
             {current === questions.length - 1
-              ? "View my results"
+              ? "See my recommendation"
               : "Continue"} →
           </button>
         </div>
@@ -558,414 +435,5 @@ function Assessment() {
   );
 }
 
-function Dashboard({ resumeData, assessmentData }) {
-  const [completed, setCompleted] = useState([]);
-  const [name, setName] = useState("");
-  const [provider, setProvider] = useState("");
-  const [url, setUrl] = useState("");
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("careerDNACompletedCertificates") || "[]"
-      );
-
-      setCompleted(Array.isArray(saved) ? saved : []);
-    } catch {
-      setCompleted([]);
-    }
-  }, []);
-
-  const saveCompleted = items => {
-    setCompleted(items);
-
-    localStorage.setItem(
-      "careerDNACompletedCertificates",
-      JSON.stringify(items)
-    );
-  };
-
-  const addCompleted = event => {
-    event.preventDefault();
-
-    if (!name.trim()) return;
-
-    let link = url.trim();
-
-    if (link && !/^https?:\/\//i.test(link)) {
-      link = `https://${link}`;
-    }
-
-    const newCertificate = {
-      id: `custom-${Date.now()}`,
-      name: name.trim(),
-      provider: provider.trim() || "Not specified",
-      url: link
-    };
-
-    saveCompleted([...completed, newCertificate]);
-
-    setName("");
-    setProvider("");
-    setUrl("");
-  };
-
-  const removeCertificate = id => {
-    saveCompleted(completed.filter(item => item.id !== id));
-  };
-
-  const skills = Array.isArray(resumeData?.skills)
-    ? resumeData.skills
-    : [];
-
-  const gaps = Array.isArray(resumeData?.skill_gap)
-    ? resumeData.skill_gap
-    : [];
-
-  const roadmap = Array.isArray(resumeData?.learning_roadmap)
-    ? resumeData.learning_roadmap
-    : [];
-
-  const addSuggested = item => {
-    if (!completed.some(certificate => certificate.id === item.id)) {
-      saveCompleted([
-        ...completed,
-        {
-          id: item.id,
-          name: item.name,
-          provider: item.provider,
-          url: item.url
-        }
-      ]);
-    }
-  };
-
-  return (
-    <section className="dashboard-page">
-      <p className="eyebrow">CAREER OVERVIEW</p>
-
-      <h1>Your CareerDNA Dashboard</h1>
-
-      <p className="section-description">
-        Your profile, learning resources and certification progress in one place.
-      </p>
-
-      <div className="dashboard-grid">
-
-        <article className="dashboard-card">
-          <p className="card-kicker">PLACEMENT READINESS</p>
-
-          {resumeData ? (
-            <>
-              <div className="dashboard-score">
-                {resumeData.resume_score || 0}
-                <span>/100</span>
-              </div>
-
-              <p className="muted">
-                Score returned by your resume analyzer.
-              </p>
-            </>
-          ) : (
-            <p className="muted">
-              Analyze your resume to see your readiness information.
-            </p>
-          )}
-        </article>
-
-        <article className="dashboard-card">
-          <p className="card-kicker">CAREER DIRECTION</p>
-
-          <h2 className="dashboard-career">
-            {resumeData?.career_recommendation ||
-              assessmentData?.career ||
-              "Complete your resume analysis and career assessment"}
-          </h2>
-
-          <p className="muted">
-            Use this as a starting point and compare it with your interests.
-          </p>
-        </article>
-
-        <article className="dashboard-card">
-          <p className="card-kicker">SKILLS DETECTED</p>
-
-          <div className="tag-list">
-            {skills.length ? (
-              skills.map((skill, index) => (
-                <span className="tag" key={`${skill}-${index}`}>
-                  {skill}
-                </span>
-              ))
-            ) : (
-              <p className="muted">
-                No skills were returned by the resume analyzer.
-              </p>
-            )}
-          </div>
-        </article>
-
-        <article className="dashboard-card">
-          <p className="card-kicker">SKILL GAPS</p>
-
-          <div className="tag-list">
-            {gaps.length ? (
-              gaps.map((skill, index) => (
-                <span
-                  className="tag tag-warning"
-                  key={`${skill}-${index}`}
-                >
-                  {skill}
-                </span>
-              ))
-            ) : (
-              <p className="muted">
-                No skill-gap information is available yet.
-              </p>
-            )}
-          </div>
-        </article>
-
-        {/* LEARNING ROADMAP */}
-        <article className="dashboard-card full-width">
-          <div className="section-title-row">
-            <div>
-              <p className="card-kicker">YOUR NEXT STEPS</p>
-              <h2 className="panel-title">Learning roadmap</h2>
-            </div>
-            <span className="panel-icon">↗</span>
-          </div>
-
-          {roadmap.length > 0 ? (
-            <div className="roadmap-list">
-              {roadmap.map((item, index) => {
-                const skill =
-                  typeof item === "string" ? item : item.skill;
-
-                const resource = getResource(skill);
-
-                return (
-                  <div className="roadmap-item" key={index}>
-                    <span className="roadmap-number">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-
-                    <div className="roadmap-content">
-                      <h3>{skill || "Recommended learning topic"}</h3>
-
-                      {typeof item !== "string" &&
-                        item.recommendation && (
-                          <p>{item.recommendation}</p>
-                        )}
-
-                      <p className="muted">
-                        Learn through {resource.provider}
-                      </p>
-
-                      <a
-                        className="resource-link"
-                        href={resource.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Start learning ↗
-                      </a>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="muted">
-              Your learning roadmap will appear when recommendations
-              are available from your resume analysis.
-            </p>
-          )}
-        </article>
-
-        {/* CAREER ASSESSMENT */}
-        <article className="dashboard-card full-width">
-          <p className="card-kicker">CAREERDNA PROFILE</p>
-          <h2 className="panel-title">Assessment results</h2>
-
-          {assessmentData ? (
-            <>
-              <h3 className="dashboard-career">
-                {assessmentData.career}
-              </h3>
-
-              <div className="score-list">
-                {Object.entries(
-                  assessmentData.scores || {}
-                ).map(([key, value]) => (
-                  <div key={key}>
-                    <div className="score-label">
-                      <span>
-                        {key.charAt(0).toUpperCase() + key.slice(1)}
-                      </span>
-                      <strong>{value} / 5</strong>
-                    </div>
-
-                    <div className="score-track">
-                      <span
-                        style={{
-                          width: `${Math.min(value * 20, 100)}%`
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="muted">
-              Complete the CareerDNA assessment to view your results.
-            </p>
-          )}
-        </article>
-
-        {/* CERTIFICATE SUGGESTIONS */}
-        <article className="dashboard-card full-width">
-          <p className="card-kicker">CAREER DEVELOPMENT</p>
-          <h2 className="panel-title">Recommended certificates</h2>
-
-          <p className="muted">
-            Explore these learning and certification opportunities.
-            Check each provider for current fees and eligibility.
-          </p>
-
-          <div className="certificate-grid">
-            {certificateSuggestions.map(item => {
-              const isAdded = completed.some(
-                certificate => certificate.id === item.id
-              );
-
-              return (
-                <div className="certificate-item" key={item.id}>
-                  <h3>{item.name}</h3>
-                  <p className="muted">{item.provider}</p>
-                  <p>{item.description}</p>
-                  <small>{item.note}</small>
-
-                  <div className="certificate-actions">
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="resource-link"
-                    >
-                      Visit website ↗
-                    </a>
-
-                    <button
-                      type="button"
-                      className="button-secondary"
-                      disabled={isAdded}
-                      onClick={() => addSuggested(item)}
-                    >
-                      {isAdded ? "Added ✓" : "Add to my list"}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </article>
-
-        {/* ADD COMPLETED CERTIFICATES */}
-        <article className="dashboard-card full-width">
-          <p className="card-kicker">YOUR ACHIEVEMENTS</p>
-          <h2 className="panel-title">My certificates</h2>
-
-          <p className="muted">
-            Add certificates you have already completed.
-          </p>
-
-          <form className="certificate-form" onSubmit={addCompleted}>
-            <label>
-              Certificate name
-              <input
-                type="text"
-                value={name}
-                onChange={event => setName(event.target.value)}
-                placeholder="Enter certificate name"
-                required
-              />
-            </label>
-
-            <label>
-              Provider
-              <input
-                type="text"
-                value={provider}
-                onChange={event => setProvider(event.target.value)}
-                placeholder="e.g. Microsoft, Coursera, Cisco"
-              />
-            </label>
-
-            <label>
-              Certificate URL (optional)
-              <input
-                type="text"
-                value={url}
-                onChange={event => setUrl(event.target.value)}
-                placeholder="https://example.com"
-              />
-            </label>
-
-            <button type="submit" className="button-primary">
-              + Add certificate
-            </button>
-          </form>
-
-          <div className="my-certificates">
-            {completed.length > 0 ? (
-              completed.map(certificate => (
-                <div
-                  className="certificate-row"
-                  key={certificate.id}
-                >
-                  <div>
-                    <h3>{certificate.name}</h3>
-                    <p className="muted">{certificate.provider}</p>
-
-                    {certificate.url && (
-                      <a
-                        href={certificate.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="resource-link"
-                      >
-                        View certificate ↗
-                      </a>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    onClick={() =>
-                      saveCompleted(
-                        completed.filter(
-                          item => item.id !== certificate.id
-                        )
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))
-            ) : (
-              <p className="muted">
-                Your completed certificates will appear here.
-              </p>
-            )}
-          </div>
-        </article>
-      </div>
-    </section>
-  );
-}
 
 export default App;

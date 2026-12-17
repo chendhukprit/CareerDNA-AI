@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="CareerDNA AI">
+ <style>@media(prefers-color-scheme:dark){.mark{filter:brightness(0) saturate(100%) invert(92%)}}</style><g class="mark"><g stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <path stroke="#172b26" stroke-width="6" d="M29 6.8A18 18 0 1 0 39.6 33"/>
+  <path stroke="#172b26" stroke-width="4" d="M12 14C26 14 21 33 34 33"/>
+  <path stroke="#39705b" stroke-width="5" d="M9 34C14 23 24 27 31 19L41 8M31 8H41V18"/>
+ </g>
+ <g fill="#39705b"><circle cx="10" cy="34" r="4.8"/><circle cx="24" cy="24" r="4.3"/><circle cx="29" cy="7" r="3.5"/></g>
+ <circle fill="#172b26" cx="39" cy="33" r="4.5"/>
+ 
+</g></svg>

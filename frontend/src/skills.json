@@ -1,0 +1,124 @@
+{
+  "Python": [],
+  "SQL": [],
+  "Java": [],
+  "JavaScript": [
+    "JS"
+  ],
+  "TypeScript": [
+    "TS"
+  ],
+  "Rust": [],
+  "Golang": [],
+  "C++": [],
+  "C#": [
+    "C Sharp"
+  ],
+  "Kotlin": [],
+  "Swift": [],
+  "Scala": [],
+  "React": [
+    "ReactJS",
+    "React.js"
+  ],
+  "Angular": [],
+  "Vue": [
+    "VueJS",
+    "Vue.js"
+  ],
+  "Node.js": [
+    "NodeJS",
+    "Node JS"
+  ],
+  "Django": [],
+  "Flask": [],
+  "Next.js": [
+    "NextJS",
+    "Next JS"
+  ],
+  "GraphQL": [],
+  "PostgreSQL": [
+    "Postgres"
+  ],
+  "Redis": [],
+  "Machine Learning": [
+    "ML"
+  ],
+  "Generative AI": [
+    "GenAI"
+  ],
+  "LLM": [
+    "LLMs",
+    "large language model",
+    "large language models"
+  ],
+  "Data Science": [],
+  "Statistics": [],
+  "Git": [],
+  "CI/CD": [
+    "CI CD",
+    "CI-CD"
+  ],
+  "AWS": [
+    "Amazon Web Services"
+  ],
+  "Azure": [],
+  "GCP": [
+    "Google Cloud Platform"
+  ],
+  "Kubernetes": [
+    "K8s"
+  ],
+  "Docker": [],
+  "Linux": [],
+  "Terraform": [],
+  "Excel": [],
+  "Power BI": [
+    "PowerBI"
+  ],
+  "Figma": [],
+  "Communication": [],
+  "Data Structures": [
+    "DSA"
+  ],
+  "Testing": [],
+  "Accessibility": [],
+  "Pandas": [],
+  "NumPy": [],
+  "C": [],
+  "HTML": [],
+  "CSS": [],
+  "Artificial Intelligence": [],
+  "Matplotlib": [],
+  "GitHub": [],
+  "MongoDB": [],
+  "MySQL": [],
+  "OOP": [
+    "object oriented programming",
+    "object-oriented programming"
+  ],
+  "Networking": [],
+  "Security monitoring": [],
+  "Requirements analysis": [],
+  "Prototyping": [],
+  "User research": [],
+  "Teamwork": [
+    "team work"
+  ],
+  "Leadership": [],
+  "Problem solving": [
+    "problem-solving"
+  ],
+  "Time management": [],
+  "Collaboration": [],
+  "Public speaking": [],
+  "Mathematics": [],
+  "Deep Learning": [],
+  "PyTorch": [],
+  "TensorFlow": [],
+  "Data Analytics": [],
+  "Spring Boot": [],
+  "REST APIs": [],
+  "Jest": [],
+  "Express.js": []
+}

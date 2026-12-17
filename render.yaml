@@ -1,0 +1,20 @@
+# Disposable preview only. SQLite is ephemeral on Free. See RENDER.md.
+services:
+  - type: web
+    name: careerdna
+    branch: main
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/ready
+    autoDeployTrigger: "off"
+    envVars:
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LIVE_UPDATES
+        value: "1"
+      - key: LIVE_SECONDS
+        value: "21600"

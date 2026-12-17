@@ -1,0 +1,125 @@
+.sources {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.sources details {
+  flex: 1;
+  min-width: min(210px, 100%);
+  color: var(--muted);
+  font-size: 14px;
+}
+.sources summary {
+  padding: 7px 0;
+  font-weight: 560;
+}
+.sources details div {
+  display: flex;
+  gap: 7px;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.sources p[role="alert"] {
+  flex-basis: 100%;
+}
+.news {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  gap: 16px;
+}
+.news > a {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  text-decoration: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  position: relative;
+  gap: 12px;
+}
+.news > a:hover {
+  border-color: var(--brand);
+}
+.news strong {
+  font-size: 18px;
+  color: var(--ink);
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.news span {
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 480;
+  color: var(--muted);
+}
+.news svg {
+  position: absolute;
+  right: 17px;
+  top: 22px;
+}
+.news small {
+  padding-right: 22px;
+}
+.daily small {
+  color: var(--brand);
+}
+.daily h2 {
+  margin-top: 8px;
+}
+.detail {
+  display: inline-block;
+  margin: 0 12px 10px 0;
+  font-size: 14px;
+}
+.detail + strong {
+  display: block;
+  margin-top: 8px;
+}
+.unknown {
+  display: block;
+  font-size: 14px;
+}
+.shell header .float {
+  position: static;
+  box-shadow: none;
+  color: var(--brand);
+  background: var(--tint);
+  border-radius: 10px;
+}
+.drawer {
+  top: 82px;
+  bottom: auto;
+  max-height: calc(100dvh - 104px);
+}
+.shell .notice.link {
+  text-align: left;
+  justify-content: start;
+  display: flex;
+  width: 100%;
+  font-size: 14px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 2px;
+}
+@media (max-width: 700px) {
+  .float span {
+    display: none;
+  }
+  .figure {
+    margin-top: 20px;
+  }
+  .shell header button {
+    padding: 6px;
+  }
+  .drawer {
+    top: 72px;
+  }
+}

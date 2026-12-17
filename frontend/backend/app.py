@@ -1,23 +1,39 @@
 from flask import Flask, jsonify, request
-from flask_cors import CORS
-from pypdf import PdfReader
+from accounts import setup
+import mentor, sources, recovery, verification
+from skills import evidence, sections, compatibility
+from werkzeug.exceptions import HTTPException
+import subprocess
+import sys
 import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 
-app = Flask(__name__)
-CORS(app)
+app = Flask(__name__, static_folder="../dist", static_url_path="")
+setup(app)
 
-UPLOAD_FOLDER = "uploads"
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
-SKILLS = [
-    "Python", "Java", "C", "C++", "SQL", "HTML", "CSS",
-    "JavaScript", "React", "Flask", "Django",
-    "Machine Learning", "Artificial Intelligence",
-    "Generative AI", "Data Science", "Pandas", "NumPy",
-    "Matplotlib", "Git", "GitHub", "MongoDB", "MySQL",
-    "OOP", "Data Structures", "Power BI", "AWS", "Docker"
-]
+@app.get("/api/ready")
+def ready():
+    if not (Path(app.static_folder) / "index.html").is_file():
+        return jsonify(ready=False), 503
+    try:
+        uri = Path(app.config["DATABASE"]).resolve().as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            for table in ("users", "sessions", "limits", "password_resets", "feed_cache", "skill_checks", "quiz_attempts"):
+                db.execute(f"SELECT 1 FROM {table} LIMIT 0")
+            db.rollback()
+    except (sqlite3.Error, OSError):
+        return jsonify(ready=False), 503
+    return jsonify(ready=True)
+
+
+@app.errorhandler(HTTPException)
+def error(exc):
+    return jsonify(message=exc.description), exc.code
+
 
 REQUIRED_SKILLS = [
     "Python", "SQL", "Data Structures", "Git",
@@ -57,7 +73,7 @@ def get_career_recommendation(skills):
     return "Software Developer"
 
 
-@app.route("/")
+@app.route("/api/health")
 def home():
     return jsonify({
         "status": "success",
@@ -88,31 +104,33 @@ def upload_resume():
             "message": "Please upload a PDF file"
         }), 400
 
-    file_path = os.path.join(
-        app.config["UPLOAD_FOLDER"],
-        file.filename
-    )
-
-    file.save(file_path)
-
+    if file.seek(0, os.SEEK_END) > 5 * 1024**2:
+        return jsonify(message="Choose a PDF up to 5 MiB."), 413
+    file.seek(0)
+    if file.read(5) != b"%PDF-":
+        return jsonify(message="Invalid PDF header"), 400
+    file.seek(0)
     try:
-        reader = PdfReader(file_path)
+        worker = subprocess.run(
+            [sys.executable, "-I", str(Path(__file__).with_name("pdf_worker.py"))],
+            input=file.read(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10, env={k: os.environ[k] for k in ("SystemRoot", "WINDIR", "TEMP", "TMP")
+                             if k in os.environ},
+        )
+        if worker.returncode == 10:
+            return jsonify(message="Use an unlocked PDF with at most 15 pages."), 400
+        if worker.returncode == 11 or worker.returncode < 0:
+            return jsonify(message="This PDF is too complex. Export a simpler text-based PDF."), 422
+        if worker.returncode:
+            return jsonify(message="Could not read the document. Export a new PDF and retry."), 422
+        extracted_text = worker.stdout.decode("utf-8")
 
-        extracted_text = ""
-
-        for page in reader.pages:
-            text = page.extract_text()
-
-            if text:
-                extracted_text += text + "\n"
-
+        if not extracted_text.strip():
+            return jsonify(message="No readable text. Scanned images require OCR first. Export a searchable PDF."), 422
         text_lower = extracted_text.lower()
 
-        detected_skills = []
-
-        for skill in SKILLS:
-            if skill.lower() in text_lower:
-                detected_skills.append(skill)
+        proof = evidence(extracted_text)
+        detected_skills = list(proof)
 
         skill_score = min(len(detected_skills) * 5, 60)
 
@@ -145,7 +163,7 @@ def upload_resume():
         skill_gap = []
 
         for skill in REQUIRED_SKILLS:
-            if skill.lower() not in text_lower:
+            if skill not in detected_skills:
                 skill_gap.append(skill)
 
         career = get_career_recommendation(detected_skills)
@@ -164,23 +182,31 @@ def upload_resume():
             "filename": file.filename,
             "skills": detected_skills,
             "skill_count": len(detected_skills),
+            "ats": compatibility(extracted_text, detected_skills),
+            "evidence": proof, "sections": sections(extracted_text),
+            "preview": extracted_text[:12000], "truncated": len(extracted_text)>12000,
+            "section_mentions": {"projects": bool(project_score), "certificates": bool(certification_score),
+                                 "education": bool(education_score), "experience": bool(experience_score)},
             "resume_score": resume_score,
             "skill_gap": skill_gap,
             "career_recommendation": career,
             "learning_roadmap": roadmap
         })
 
-    except Exception as e:
-        return jsonify({
-            "status": "error",
-            "message": "Resume analysis failed",
-            "error": str(e)
-        }), 500
+    except subprocess.TimeoutExpired:
+        return jsonify(message="Reading took too long. Export a simpler text-based PDF and retry."), 422
+    except OSError:
+        return jsonify(message="Résumé analysis is temporarily unavailable. Try again shortly."), 503
+    except Exception:
+        return jsonify(message="Could not read PDF. Check the file and try again."), 422
+
+
+@app.route("/")
+def index():
+    return app.send_static_file("index.html") if os.path.isfile(os.path.join(app.static_folder,"index.html")) else home()
 
 
 if __name__ == "__main__":
-    app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=True
-    )
+    import live
+    live.start(app)
+    app.run(host="127.0.0.1", port=5000)
