@@ -50,9 +50,9 @@ def mailbox(listener, context, mode):
                 send(b"250-localhost\r\n250 AUTH PLAIN")
                 expect(b"AUTH PLAIN AHUAcA==")
                 send(b"235 authenticated")
-                expect(b"MAIL FROM:<sender@example.test>")
+                expect(b"MAIL FROM:<sender@example.org>")
                 send(b"250 ok")
-                expect(b"RCPT TO:<student@example.test>")
+                expect(b"RCPT TO:<student@example.org>")
                 send(b"250 ok")
                 expect(b"DATA")
                 send(b"354 continue")
@@ -68,6 +68,19 @@ def mailbox(listener, context, mode):
 
 
 class MailTest(DatabaseTest):
+    def test_local_sender(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=True):
+            path = Path(folder)/".env"
+            path.write_text("SMTP_HOST=localhost\nSMTP_PORT=2525\nGEMINI_API_KEY=ignored\n")
+            self.assertEqual(recovery.mail_settings(path), {"SMTP_HOST":"localhost","SMTP_PORT":"2525"})
+            path.write_text("SMTP_FROM=sender@example.org\n")
+            self.assertEqual(recovery.mail_settings(path), {"SMTP_FROM":"sender@example.org"})
+            os.environ["SMTP_HOST"]="remote"
+            self.assertEqual(recovery.mail_settings(path), {"SMTP_HOST":"remote"})
+            del os.environ["SMTP_HOST"]
+            os.environ["RENDER"]="true"
+            self.assertEqual(recovery.mail_settings(path), {})
+
     def test_invalid_config(self):
         for mode, port in (("plain", "25"), ("ssl", "0"), ("ssl", "65536"), ("ssl", "x")):
             with self.subTest(mode=mode, port=port), patch.dict(
@@ -75,8 +88,7 @@ class MailTest(DatabaseTest):
             ), self.assertRaises(ValueError):
                 recovery.transport()
 
-    def test_delivery(self):
-        from app import app
+    def test_dormant_transport(self):
         openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
         if not Path(openssl).exists():
             self.skipTest("OpenSSL required for temporary TLS certificate")
@@ -89,17 +101,13 @@ class MailTest(DatabaseTest):
             server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             server.load_cert_chain(cert, key)
             trust = ssl.create_default_context(cafile=str(cert))
-        client = app.test_client()
-        headers = {"X-Career": "1"}
-        email = "student@example.test"
-        account = dict(email=email, name="Student", password="initial password")
-        self.assertEqual(client.post("/api/register", json=account, headers=headers).status_code, 200)
-        for mode in ("ssl", "starttls", "refuse"):
+        email = "student@example.org"
+        for mode in ("register", "ssl", "starttls", "refuse"):
             with self.subTest(mode=mode), socket.create_server(("127.0.0.1", 0)) as listener, \
                     ThreadPoolExecutor(1) as pool, patch.dict(
-                        os.environ, SMTP_HOST="127.0.0.1", SMTP_PORT=str(listener.getsockname()[1]),
+                        os.environ, RESEND_API_KEY="", SMTP_HOST="127.0.0.1", SMTP_PORT=str(listener.getsockname()[1]),
                         SMTP_SECURITY="ssl" if mode == "ssl" else "starttls",
-                        SMTP_USER="u", SMTP_PASSWORD="p", SMTP_FROM="sender@example.test"
+                        SMTP_USER="u", SMTP_PASSWORD="p", SMTP_FROM="sender@example.org"
                     ), patch("recovery.ssl.create_default_context", return_value=trust):
                 listener.settimeout(5)
                 result = pool.submit(mailbox, listener, server, mode)
@@ -108,12 +116,8 @@ class MailTest(DatabaseTest):
                         recovery.deliver(email, "unused")
                     result.result()
                     continue
-                response = client.post("/api/recover", json=dict(email=email), headers=headers)
-                self.assertEqual(response.status_code, 200)
+                purpose = "register" if mode == "register" else "reset"
+                recovery.deliver(email, "transport-test", purpose)
                 message = result.result()
                 self.assertEqual(message["To"], email)
-                payload = dict(email=email, password="updated password " + mode,
-                               code=message.get_content().splitlines()[2])
-                for expected in (200, 400):
-                    self.assertEqual(client.post("/api/reset", json=payload,
-                                                 headers=headers).status_code, expected)
+                self.assertIn("verify" if purpose=="register" else "reset",str(message["Subject"]).lower())

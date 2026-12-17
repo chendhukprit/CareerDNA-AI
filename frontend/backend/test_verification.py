@@ -11,7 +11,7 @@ class QuizTests(DatabaseTest):
         super().setUp()
         self.a = app.test_client()
         self.b = app.test_client()
-        self.a.post("/api/register",json=USER,headers=H)
+        self.enroll(self.a,json=USER,headers=H)
 
     def start(self,skill):
         result = self.a.post("/api/verification/start",json={"skill":skill},headers=H)
@@ -45,7 +45,7 @@ class QuizTests(DatabaseTest):
         def submit(client):
             return client.post("/api/verification/submit",json=payload,headers=H).status_code
         self.assertEqual(submit(self.b),401)
-        self.b.post("/api/register",json={**USER,"email":"b@example.org"},headers=H)
+        self.enroll(self.b,json={**USER,"email":"b@example.org"},headers=H)
         self.assertEqual(submit(self.b),409)
         self.assertEqual(submit(self.a),200)
         self.assertEqual(submit(self.a),409)

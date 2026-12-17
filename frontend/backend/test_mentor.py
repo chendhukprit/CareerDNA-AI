@@ -17,7 +17,7 @@ class LocalModelTest(DatabaseTest):
         settings.start()
         self.addCleanup(settings.stop)
         self.client = app.test_client()
-        response = self.client.post("/api/register", json=USER, headers=H)
+        response = self.enroll(self.client, json=USER, headers=H)
         self.assertEqual(response.json["provider"], "Ollama")
         self.assertTrue(response.json["ai"])
 

@@ -82,11 +82,22 @@ try {
 
   await button("Create account");
   await check("register");
-  await fill("Name", "Tester");
-  await fill("Email", "student@example.org");
-  await page.locator("input[name=password]").fill("my-long-password");
-  await button("Register");
-  await show("Drop a résumé");
+  await fill("Full Name", "Tester");
+  await fill("Email Address", "student@example.org");
+  const password = "Q7!xt3Lp";
+  await page.locator("input[name=password]").fill(password);
+  await page.locator("input[name=confirm]").fill("different");
+  await button("Create Account");
+  await show("Passwords must match.");
+  await page.getByLabel("Show password").check();
+  assert.equal(
+    await page.locator("input[name=password]").getAttribute("type"),
+    "text",
+  );
+  await page.getByLabel("Show password").uncheck();
+  await page.locator("input[name=confirm]").fill(password);
+  await button("Create Account");
+  await show("Drop a resume");
   assert.equal(
     await page.locator("h1#content").textContent(),
     "Resume Intelligence",
@@ -169,8 +180,8 @@ try {
   await page
     .getByText("Compare with a job description", { exact: true })
     .click();
-  await page.getByText("Optional AI résumé feedback").click();
-  await fill("Optional résumé bullet", "Worked on Python scripts");
+  await page.getByText("Optional AI resume feedback").click();
+  await fill("Optional resume bullet", "Worked on Python scripts");
   await show("Local writing checks");
   await button("Check AI availability");
   const reviewRequest = page.waitForRequest((r) =>
@@ -255,7 +266,10 @@ try {
     assert.equal(await link.getAttribute("target"), "_blank");
     assert.match(await link.getAttribute("href"), /^https:\/\/(?!api\.)/);
   }
-  assert.equal(await sources.filter({ hasText: "Quora" }).getAttribute("href"), "https://jobs.ashbyhq.com/quora");
+  assert.equal(
+    await sources.filter({ hasText: "Quora" }).getAttribute("href"),
+    "https://jobs.ashbyhq.com/quora",
+  );
   await sourceToggle.click();
   await button("Growing");
   await show("Too few listings");
@@ -281,11 +295,11 @@ try {
   await fill("Search listings", "Test internship");
   await show("Test internship");
   await page
-    .getByText("Compare résumé with this listing", { exact: true })
+    .getByText("Compare resume with this listing", { exact: true })
     .first()
     .click();
   await show("1 of 2 recognized terms");
-  await guidance("AI résumé tailoring");
+  await guidance("AI resume tailoring");
   await page.getByText("Prepare application", { exact: true }).first().click();
   await button("Cover Letter Builder");
   assert.equal(
@@ -407,38 +421,47 @@ try {
     }
   }
   await visit(names[0]);
+  for (const filename of ["scan.png", "sample.docx"]) {
+    await button("Replace resume");
+    await input.setInputFiles(process.argv[3].replace("test.pdf", filename));
+    await show(filename);
+    await show("Scoring breakdown");
+    await page
+      .locator(".tags")
+      .getByText("SQL", { exact: true })
+      .first()
+      .waitFor();
+    await page.locator(".status").getByText("Changes saved").waitFor();
+    if (filename === "scan.png") await show("Scan processed");
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+  }
   page.once("dialog", (d) => d.accept());
   await button("Delete resume");
-  await show("Résumé removed");
+  await show("Resume removed");
   await page.locator(".status").getByText("Changes saved").waitFor();
   await page.reload();
-  await show("Drop a résumé");
+  await show("Drop a resume");
   await visit(names[0]);
-  await show("Drop a résumé");
+  await show("Drop a resume");
   await button("Account");
   await button("Sign out");
   await show("Discover Your Potential.");
   await capture("mobileHome");
   await button("Sign in");
-  await fill("Email", "student@example.org");
-  await button("Forgot password?");
-  await button("Email reset code");
-  await page.locator("input[name=code]").waitFor();
-  assert.equal(
-    await page.locator("input[name=email]").inputValue(),
-    "student@example.org",
-  );
-  await fill("Reset code", "invalid-code");
-  await page.locator("input[name=password]").fill("my-new-strong-password");
-  await button("Update password");
-  await show("Invalid or expired code.");
-  await check("Reset code error");
-  await fill("Reset code", readFileSync(process.argv[4], "ascii"));
-  await button("Update password");
-  await show("Password updated.");
-  await page.locator("input[name=password]").fill("my-new-strong-password");
-  await button("Sign in");
-  await show("Drop a résumé");
+  await fill("Email Address", "student@example.org");
+  assert.equal(await page.locator("input[name=code]").count(), 0);
+  await page.locator("input[name=password]").fill("incorrect");
+  await button("Login");
+  await show("Email or password incorrect.");
+  await check("Login error");
+  await page.locator("input[name=password]").fill(password);
+  await button("Login");
+  await show("Drop a resume");
   await button("Account");
   await button("Sign out");
   await show("Discover Your Potential.");

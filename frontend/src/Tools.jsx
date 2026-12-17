@@ -145,7 +145,7 @@ export default function Profile({ p, save, go, leave, selectedRecord, s }) {
               className="quiet"
               onClick={() => go("Resume Intelligence")}
             >
-              {s.resume ? "Manage résumé and skills" : "Upload résumé"}
+              {s.resume ? "Manage resume and skills" : "Upload resume"}
             </button>
             <button
               type="button"

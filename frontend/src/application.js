@@ -50,3 +50,11 @@ export function bulletTips(input) {
         "The wording includes a tool, context and a measurable detail. Check the claim against your project evidence.",
       ];
 }
+
+export function jobScore(general, terms, found, applied) {
+  if (!terms.length || general?.version !== 2) return null;
+  return Math.round(
+    0.4 * general.score +
+      (45 * found.length + 15 * applied.length) / terms.length,
+  );
+}

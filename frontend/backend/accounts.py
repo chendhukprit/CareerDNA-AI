@@ -1,13 +1,13 @@
+from pathlib import Path
 import hashlib
 import json
 import os
 import re
 import secrets
-import sqlite3
+import storage
+from email_validator import validate_email, EmailNotValidError
 import time
 from state_validation import validate_state
-from contextlib import closing
-from pathlib import Path
 from flask import Blueprint, abort, current_app, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -18,11 +18,7 @@ TTL = 86400 * 7
 def setup(app):
     app.config.update(DATABASE=os.getenv("DATABASE_PATH", str(Path(__file__).with_name("career.sqlite"))),
                       MAX_CONTENT_LENGTH=5*1024**2 + 32*1024, SECURE=os.getenv("HTTPS_ONLY") == "1")
-    with closing(sqlite3.connect(app.config["DATABASE"])) as db:
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        for number in range(version + 1, 5):
-            migration = Path(__file__).with_name(f"{number:03}.sql").read_text()
-            db.executescript("BEGIN IMMEDIATE;\n" + migration + "\nCOMMIT;")
+    storage.setup_db(app)
     app.register_blueprint(api)
 
 
@@ -33,8 +29,9 @@ def digest(token):
 def limit(key, count, seconds):
     now = int(time.time())
     with g.db:
+        storage.serialize(g.db, key)
         g.db.execute("DELETE FROM limits WHERE expires<=?", (now,))
-        n = g.db.execute("SELECT COUNT(*) FROM limits WHERE k=?", (key,)).fetchone()[0]
+        n = g.db.execute("SELECT COUNT(*) AS n FROM limits WHERE k=?", (key,)).fetchone()["n"]
         if n >= count:
             abort(429, "Too many requests. Please wait before retrying.")
         g.db.execute("INSERT INTO limits VALUES (?,?)", (key, now+seconds))
@@ -44,12 +41,10 @@ def limit(key, count, seconds):
 def protect():
     if request.endpoint in ("home", "ready") or not request.path.startswith("/api/"):
         return
-    if request.method != "GET" and request.headers.get("X-Career") != "1":
+    if request.method != "GET" and (request.headers.get("X-Career") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site"):
         abort(403)
-    g.db = sqlite3.connect(current_app.config["DATABASE"])
-    g.db.execute("PRAGMA foreign_keys=ON")
-    g.db.row_factory = sqlite3.Row
-    if request.endpoint in ("api.login", "api.register", "api.recover", "api.reset"):
+    g.db = storage.connect(current_app.config)
+    if request.endpoint in ("api.login", "api.register"):
         limit(digest(request.remote_addr or "local"), 20, 300)
         return
     g.token = digest(request.cookies.get("career", ""))
@@ -82,14 +77,32 @@ def body():
     return data
 
 
-def credentials():
-    data = body()
-    email, password = data.get("email"), data.get("password")
-    if not isinstance(email, str) or len(email)>254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        abort(400, "Enter a valid email address.")
-    if not isinstance(password, str) or not 12 <= len(password) <= 128:
-        abort(400, "Use 12 to 128 characters for your password.")
-    return email.lower(), password
+def address():
+    value = body().get("email")
+    if isinstance(value, str) and len(value) <= 254:
+        try:
+            return validate_email(value.strip(), check_deliverability=False,
+                                  allow_smtputf8=False).ascii_email.lower()
+        except EmailNotValidError:
+            pass
+    abort(400, "Enter a valid email address.")
+
+
+def credentials(new=False):
+    email = address()
+    password = body().get("password")
+    if not isinstance(password, str) or not 8 <= len(password) <= 128:
+        abort(400, "Use 8 to 128 characters for your password.")
+    if new:
+        if password != body().get("confirm"):
+            abort(400, "Passwords must match.")
+        simple = password.strip().lower()
+        if (len(set(simple)) < 4 or simple in {email.split("@")[0], "12345678", "123456789", "1234567890",
+                "87654321","abcdefgh","abcd1234","abc12345","qwertyuiop","iloveyou","letmein1","welcome1",
+                "admin123","admin1234","passw0rd","careerdna","football","baseball","sunshine"}
+                or re.fullmatch(r"(password|qwerty|welcome|letmein|admin)[0-9!@#$%]*", simple)):
+            abort(400, "Choose a less common password or a longer passphrase.")
+    return email, password
 
 
 def snapshot(user):
@@ -106,33 +119,47 @@ def snapshot(user):
 def issue(user):
     token = secrets.token_urlsafe(32)
     with g.db:
+        storage.serialize(g.db, "account:"+user["email"])
+        if not g.db.execute("SELECT 1 FROM users WHERE id=? AND password=?", (user["id"],user["password"])).fetchone():
+            abort(401, "Please sign in again.")
         g.db.execute("DELETE FROM sessions WHERE expires<=? OR token=?", (time.time(), digest(request.cookies.get("career",""))))
-        g.db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), user["id"], time.time()+TTL))
+        g.db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), user["id"], int(time.time())+TTL))
     result = snapshot(user)
     result.set_cookie("career", token, httponly=True, secure=current_app.config["SECURE"], samesite="Lax", max_age=TTL)
     return result
 
 
+_dummy = generate_password_hash(secrets.token_hex(20))
+
+
 @api.post("/register")
 def register():
-    email, password = credentials()
+    email, password = credentials(new=True)
     name = body().get("name")
-    if not isinstance(name,str) or not 0<len(name.strip())<=80:
-        abort(400,"Enter your name.")
-    try:
-        with g.db:
-            g.db.execute("INSERT INTO users(email,password,state) VALUES(?,?,?)",
-                         (email,generate_password_hash(password),json.dumps({"profile":{"Name":name.strip()}})))
-    except sqlite3.IntegrityError:
-        abort(409,"Unable to register this address. Try signing in.")
-    return issue(g.db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone())
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not name.isprintable():
+        abort(400, "Enter your full name.")
+    hashed = generate_password_hash(password, method="scrypt")
+    with g.db:
+        storage.serialize(g.db, "account:" + email)
+        created = g.db.execute(
+            "INSERT INTO users(email,password,state,version,verified) VALUES(?,?,?,?,0) "
+            "ON CONFLICT(email) DO NOTHING",
+            (email, hashed, json.dumps({"profile": {"Name": name.strip()}}), secrets.token_hex(16)),
+        )
+        if not created.rowcount:
+            abort(409, "This email address is already registered. Please log in.")
+        g.db.execute("DELETE FROM challenges WHERE email=?", (email,))
+        user = g.db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    return issue(user)
 
 
 @api.post("/login")
 def login():
     email,password=credentials()
+    limit("login"+digest(email), 10, 900)
     user=g.db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    if not user or not check_password_hash(user["password"],password):
+    valid = check_password_hash(user["password"] if user else _dummy, password)
+    if not valid or not user:
         abort(401,"Email or password incorrect.")
     return issue(user)
 
@@ -155,6 +182,7 @@ def me():
         if not isinstance(password,str) or not check_password_hash(g.user["password"],password):
             abort(403,"Incorrect password.")
         with g.db:
+            g.db.execute("DELETE FROM challenges WHERE email=?", (g.user["email"],))
             g.db.execute("DELETE FROM users WHERE id=?", (g.user["id"],))
         return logout()
     payload = body()

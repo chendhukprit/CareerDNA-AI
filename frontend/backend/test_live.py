@@ -33,7 +33,7 @@ class Feeds(DatabaseTest):
 
     def test_schedule(self):
         client=app.test_client()
-        client.post("/api/register",json=USER,headers=H)
+        self.enroll(client,json=USER,headers=H)
         path=app.config["DATABASE"]
         with patch.dict(live.SOURCES,{"Notion":live.SOURCES["Notion"]},clear=True), patch("live.fetch") as fetch, patch("live.time.time",return_value=1000000) as clock,patch.dict(live.os.environ,LIVE_SECONDS="3600",LIVE_UPDATES="1",CAREER_FEED=""):
             fetch.return_value=[{"Title":"Test","Link":"https://example.org","Type":"Internships"}]

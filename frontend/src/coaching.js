@@ -49,7 +49,7 @@ const cases = [
     "Time a 60-second answer and remove details unrelated to the question.",
   ],
   [
-    /resume|résumé|placement|ats\b/i,
+    /resume|resume|placement|ats\b/i,
     "Strengthen a placement application",
     "Match one requirement to a real achievement. Lead with your contribution.",
     "Replace a tool list with the problem, tool and result you actually observed.",
@@ -183,7 +183,7 @@ export function coaching(type, skill, index, answer, level) {
         "I clarify the expected output, read one worked example, then test the smallest useful version and ask for feedback.",
       ],
     ],
-    Résumé: [
+    Resume: [
       null,
       [
         "Support your claim with evidence.",
@@ -206,7 +206,7 @@ export function coaching(type, skill, index, answer, level) {
       "When two approaches conflicted, I proposed a small trial. We compared outcomes and agreed on a decision rule.",
       "team|we |deadline|mistake|disagree",
     ],
-    Résumé: [
+    Resume: [
       "Separate your contribution from team output.",
       "I owned the validation step. I compared expected and actual results and documented the cases that failed.",
       "my |i |course|project",

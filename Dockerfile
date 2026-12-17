@@ -13,8 +13,9 @@ COPY frontend/backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd -m career && mkdir /data && chown career /data
 COPY frontend/src/skills.json /app/src/skills.json
 COPY frontend/backend/opportunities.py frontend/backend/verification.py frontend/backend/skills.py frontend/backend/*.sql ./
-COPY frontend/backend/database_copy.py frontend/backend/pdf_worker.py ./
-COPY frontend/backend/accounts.py frontend/backend/state_validation.py frontend/backend/app.py frontend/backend/mentor.py frontend/backend/recovery.py frontend/backend/sources.py frontend/backend/live.py frontend/backend/wsgi.py ./
+COPY frontend/backend/database_copy.py frontend/backend/pdf_worker.py frontend/backend/setup_ocr.py ./
+RUN python setup_ocr.py
+COPY frontend/backend/storage.py frontend/backend/accounts.py frontend/backend/state_validation.py frontend/backend/app.py frontend/backend/mentor.py frontend/backend/recovery.py frontend/backend/sources.py frontend/backend/live.py frontend/backend/wsgi.py ./
 COPY --from=build /client/dist /app/dist
 ENV DATABASE_PATH=/data/career.sqlite HTTPS_ONLY=1 PYTHONDONTWRITEBYTECODE=1
 USER career

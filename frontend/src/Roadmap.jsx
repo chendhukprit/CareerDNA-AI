@@ -102,7 +102,7 @@ export default function Roadmap(props) {
                   ))}
                 </div>
                 <p>
-                  Detected in résumé ·{" "}
+                  Detected in resume ·{" "}
                   {s.resume?.detected?.join(", ") || "None yet"}
                 </p>
                 <p>
@@ -137,7 +137,7 @@ export default function Roadmap(props) {
           <h2>{m.role}</h2>
           <p>
             {m.required.length - m.missing.length} of {m.required.length} topics
-            supported by résumé, profile or quiz evidence. Other skills may
+            supported by resume, profile or quiz evidence. Other skills may
             simply be missing from your profile.
           </p>
           <progress
@@ -150,9 +150,9 @@ export default function Roadmap(props) {
               <summary>
                 {skill} ·{" "}
                 {[
-                  s.resume?.detected?.includes(skill) && "Résumé detected",
+                  s.resume?.detected?.includes(skill) && "Resume detected",
                   !s.resume?.detected?.includes(skill) &&
-                    "Not detected in résumé",
+                    "Not detected in resume",
                   m.have.includes(skill) &&
                     !s.resume?.detected?.includes(skill) &&
                     "Profile skill",

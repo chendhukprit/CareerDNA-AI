@@ -15,7 +15,7 @@ export default function RoleSummary(props) {
         Your answers point toward {interest} interests. In this role you would{" "}
         {duties[m.role].toLowerCase()}{" "}
         {matches.length > 0 &&
-          "Your résumé also mentions " + matches.join(", ") + "."}
+          "Your resume also mentions " + matches.join(", ") + "."}
       </p>
       <button onClick={() => setTarget(m.role, props)}>
         Choose this role and continue to Career Roadmap

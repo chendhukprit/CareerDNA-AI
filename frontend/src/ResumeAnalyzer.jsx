@@ -11,6 +11,7 @@ export default function ResumeAnalyzer(props) {
     ats = a?.ats;
   const [replacing, replace] = useState(false),
     [busy, wait] = useState(false),
+    [progress, setProgress] = useState(0),
     [error, report] = useState(""),
     [drag, over] = useState(false),
     [notice, notify] = useState(""),
@@ -28,31 +29,57 @@ export default function ResumeAnalyzer(props) {
     report("");
     notify("");
 
-    if (!/\.pdf$/i.test(f.name) || !f.size || f.size > 5 * 1024 ** 2)
-      return report("Choose a non-empty PDF up to 5 MiB.");
+    if (
+      !/\.(pdf|jpe?g|png|docx)$/i.test(f.name) ||
+      !f.size ||
+      f.size > 5 * 1024 ** 2
+    )
+      return report(
+        "Choose a non-empty PDF, JPG, JPEG, PNG or DOCX up to 5 MiB.",
+      );
     upload(f);
   }
   async function upload(file) {
     const data = new FormData();
     data.append("resume", file);
-    request.current = new AbortController();
+    const xhr = new XMLHttpRequest();
+    request.current = xhr;
+    setProgress(0);
     wait(true);
     report("");
     notify("");
     try {
-      const res = await fetch("/api/upload-resume", {
-        method: "POST",
-        headers: { "X-Career": "1" },
-        body: data,
-        signal: request.current.signal,
+      const result = await new Promise((resolve, reject) => {
+        xhr.open("POST", "/api/upload-resume");
+        xhr.setRequestHeader("X-Career", "1");
+        xhr.responseType = "json";
+        xhr.timeout = 90000;
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable)
+            setProgress(Math.floor((100 * e.loaded) / e.total));
+        };
+        xhr.upload.onload = () => setProgress(100);
+        xhr.onerror = () =>
+          reject(Error("Connection lost. Check your network and retry."));
+        xhr.ontimeout = () =>
+          reject(Error("Upload timed out. Try a smaller file."));
+        xhr.onabort = () =>
+          reject(new DOMException("Upload cancelled", "AbortError"));
+        xhr.onload = () => {
+          if (xhr.status === 200 && xhr.response?.skills) resolve(xhr.response);
+          else
+            reject(
+              Error(
+                xhr.response?.message ||
+                  "Could not analyze this file. Try again.",
+              ),
+            );
+        };
+        xhr.send(data);
       });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok || !result.skills)
-        throw Error(
-          result.message ||
-            "Could not analyze this file. Try exporting a new PDF.",
-        );
       const {
+        ocr,
+        partial_scan: partialScan,
         preview,
         truncated,
         sections: _sections,
@@ -68,9 +95,26 @@ export default function ResumeAnalyzer(props) {
           detected: result.skills,
         },
       });
-      view(URL.createObjectURL(file));
+      const ext = file.name.split(".").pop().toLowerCase();
+      const mime = {
+        pdf: "application/pdf",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        png: "image/png",
+      };
+      view(
+        mime[ext]
+          ? URL.createObjectURL(file.slice(0, file.size, mime[ext]))
+          : null,
+      );
       replace(false);
-      notify("Résumé analyzed.");
+      notify(
+        partialScan
+          ? "Some pages may be blank or unclear. Check the extracted text before using your score."
+          : ocr
+            ? "Scan processed. Review the extracted text for recognition errors."
+            : "Resume analyzed.",
+      );
     } catch (e) {
       if (e.name !== "AbortError") report(e.message);
     } finally {
@@ -79,7 +123,7 @@ export default function ResumeAnalyzer(props) {
   }
   function confirmDelete() {
     return window.confirm(
-      "Delete the saved résumé analysis, filename and résumé skills? Profile skills and quiz results will stay.",
+      "Delete the saved resume analysis, filename and resume skills? Profile skills and quiz results will stay.",
     );
   }
   return (
@@ -87,14 +131,16 @@ export default function ResumeAnalyzer(props) {
       {a && (
         <section className="box">
           <small>
-            Active résumé ·{" "}
+            Active resume ·{" "}
             {a.uploaded && new Date(a.uploaded).toLocaleDateString()}
           </small>
           <h2>{a.filename}</h2>
           <div className="row">
             {original && (
               <a href={original} target="_blank" rel="noopener noreferrer">
-                View PDF
+                {a.filename.toLowerCase().endsWith(".pdf")
+                  ? "View PDF"
+                  : "View image"}
               </a>
             )}
             <button
@@ -117,7 +163,7 @@ export default function ResumeAnalyzer(props) {
                   view(null);
                   replace(false);
                   report("");
-                  notify("Résumé removed.");
+                  notify("Resume removed.");
                 }
               }}
             >
@@ -143,12 +189,14 @@ export default function ResumeAnalyzer(props) {
             }}
           >
             <UploadCloud />
-            <strong>{"Drop a résumé here or choose a PDF"}</strong>
-            <span>Searchable PDF · 5 MiB maximum · up to 15 pages</span>
+            <strong>Drop a resume here or choose a file</strong>
+            <span>
+              PDF, JPG, JPEG, PNG or DOCX · 5 MiB maximum · up to 15 PDF pages
+            </span>
             <input
               type="file"
-              aria-label="Résumé PDF"
-              accept=".pdf,application/pdf"
+              aria-label="Upload resume"
+              accept=".pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               disabled={busy}
               onChange={(e) => {
                 select(e.target.files[0]);
@@ -158,16 +206,32 @@ export default function ResumeAnalyzer(props) {
           </label>
           <p>
             Uploading saves your analysis and a private text preview. The
-            original PDF is available here until you leave this page.
+            original file is processed temporarily. English scans are read
+            automatically.
           </p>
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-      <div role="status">{busy ? "Analyzing PDF…" : notice}</div>
+      <div role="status">
+        {busy ? (
+          <>
+            <progress
+              aria-label="Resume upload"
+              max={100}
+              value={progress < 100 ? progress : undefined}
+            />{" "}
+            {progress < 100
+              ? "Uploading " + progress + "%"
+              : "Reading text and checking skills. Scans may take a few seconds."}
+          </>
+        ) : (
+          notice
+        )}
+      </div>
       {a && (
         <>
           <section className="box">
-            <small>General ATS compatibility estimate</small>
+            <small>General ATS score</small>
             {ats ? (
               <>
                 <h2>{ats.score}/100</h2>
@@ -175,7 +239,7 @@ export default function ResumeAnalyzer(props) {
                   <summary>Scoring breakdown</summary>
                   {ats.rows.map((row) => (
                     <p key={row.label}>
-                      {row.label} · {row.points}/{row.possible}
+                      {row.label} · {row.points}/{row.possible} {row.advice}
                     </p>
                   ))}
                 </details>
@@ -188,8 +252,15 @@ export default function ResumeAnalyzer(props) {
               </p>
             )}
             <p>
-              Text checks only. This estimate excludes job matching and cannot
-              predict employer decisions.
+              {ats?.version === 2 &&
+                (ats.ocr
+                  ? "OCR was used. This score describes recovered text. A hiring system may miss scanned content. "
+                  : "Based on extracted text. ")}
+              {ats &&
+                !ats.version &&
+                "Previous rubric. Upload again for updated scoring. "}
+              Visual layout and full grammar checks are unavailable. This
+              estimate cannot predict an employer's decision.
             </p>
           </section>
           <JobReview key={a.uploaded || a.filename} s={s} go={props.go} />
@@ -207,7 +278,7 @@ export default function ResumeAnalyzer(props) {
             </p>
           </section>
           <section className="box">
-            <h2>Résumé improvements</h2>
+            <h2>Resume improvements</h2>
             {ats ? (
               [true, false].map((flag) => {
                 const list = ats.rows
@@ -231,10 +302,7 @@ export default function ResumeAnalyzer(props) {
                 ) : null;
               })
             ) : (
-              <p>
-                Check that your PDF includes selectable text and complete
-                sections.
-              </p>
+              <p>Check that the extracted text includes complete sections.</p>
             )}
             {ats?.score === 100 && <p>All general checks passed.</p>}
             {p.Role && (
@@ -247,7 +315,7 @@ export default function ResumeAnalyzer(props) {
             )}
             <GuidanceAI
               resume
-              title="Optional AI résumé feedback"
+              title="Optional AI resume feedback"
               key={a.uploaded}
               task="Review the automatically extracted terms. Identify likely technologies, ambiguous terms and relevant roles. Explain the supplied ATS factors without changing scores. Prioritize the largest deductions and give specific fixes. If a bullet is provided, extract only skills directly stated and rewrite it with a concrete action and outcome. Ask for missing measurements. Never fabricate numbers. Address any student question. Do not infer proficiency."
               context={{
@@ -257,7 +325,14 @@ export default function ResumeAnalyzer(props) {
                   : [],
                 Role: p.Role || rec?.role || "Undecided",
                 Factors: ats?.rows.map(
-                  (x) => x.label + " " + x.points + "/" + x.possible,
+                  (x) =>
+                    x.label +
+                    " " +
+                    x.points +
+                    "/" +
+                    x.possible +
+                    " " +
+                    x.advice,
                 ) || ["Insufficient text"],
               }}
             />

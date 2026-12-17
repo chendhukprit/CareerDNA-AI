@@ -32,7 +32,7 @@ def stage():
                 shutil.copy2(root / sources[0], base / "src/skills.json")
             else:
                 raise ValueError(f"Unsupported runtime instruction {line}")
-        env = dict(os.environ, DATABASE_PATH=str(base / "test.sqlite"), HTTPS_ONLY="1",
+        env = dict(os.environ, DATABASE_URL="", RENDER="", DATABASE_PATH=str(base / "test.sqlite"), HTTPS_ONLY="1",
                    LIVE_UPDATES="0", PYTHONPATH="", PYTHONOPTIMIZE="")
         shutil.copy2(__file__, backend / "probe.py")
         for phase in ("register", "login"):
@@ -68,7 +68,9 @@ def probe(phase):
             url = "/" if file.name == "index.html" else "/" + file.relative_to(dist).as_posix()
             with client.get(url) as response:
                 assert response.status_code == 200 and response.data == file.read_bytes(), url
-    account = dict(email="probe@example.test", password="temporary test pass", name="Probe")
+    account = dict(email="probe@example.org", password="temporary test pass", name="Probe")
+    if phase == "register":
+        account["confirm"] = account["password"]
     response = client.post("/api/" + phase, base_url="https://localhost",
                            headers={"X-Career": "1"}, json=account)
     assert response.status_code == 200

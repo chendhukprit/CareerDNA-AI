@@ -10,11 +10,11 @@ import time
 
 def verify(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version == 4:
+    if version in (4,5):
         db.execute("SELECT uid, skill, result FROM skill_checks LIMIT 0")
         db.execute("SELECT uid, nonce, expires, payload FROM quiz_attempts LIMIT 0")
     elif version != 3:
-        raise ValueError("Expected CareerDNA database schema version 3 or 4")
+        raise ValueError("Expected CareerDNA database schema version 3, 4 or 5")
     for table, columns in (
         ("users", "id,email,password,state,version"),
         ("sessions", "token,uid,expires"),
@@ -56,7 +56,9 @@ def copy_database(source, destination, *, restore=False):
                 with target:
                     target.execute("DELETE FROM sessions")
                     target.execute("DELETE FROM password_resets")
-                    if target.execute("PRAGMA user_version").fetchone()[0] == 4:
+                    if target.execute("PRAGMA user_version").fetchone()[0] == 5:
+                        target.execute("DELETE FROM challenges")
+                    if target.execute("PRAGMA user_version").fetchone()[0] >= 4:
                         target.execute("DELETE FROM quiz_attempts")
                 verify(target)
         # Publish only after verification, with atomic no-overwrite semantics.

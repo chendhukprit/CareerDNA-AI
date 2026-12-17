@@ -40,12 +40,12 @@ function interview(role, type, level, index, s, guide) {
       "What did you learn outside class?",
       "How would you approach an unfamiliar task?",
     ][index],
-    Résumé: [
+    Resume: [
       evidence
         ? "Where did you use " +
           evidence +
           " and what did you personally contribute?"
-        : "Which course would you include on your résumé and why?",
+        : "Which course would you include on your resume and why?",
       "How did you check the result of your " +
         (evidence || "most recent academic") +
         " work?",
@@ -509,7 +509,7 @@ function Tool({
                   "HR",
                   "Behavioral",
                   "Fresher",
-                  "Résumé",
+                  "Resume",
                 ])}
                 {field("level", "Difficulty", [
                   "Beginner",

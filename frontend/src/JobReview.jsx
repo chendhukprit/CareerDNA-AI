@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { coverage } from "./application";
+import { coverage, jobScore } from "./application";
 import GuidanceAI from "./GuidanceAI";
 export default function JobReview({ s, listing, go }) {
   const [description, change] = useState(listing?.Skills || "");
   const { terms, found, missing, checked } = coverage(description, s);
+  const general = s.resume?.ats;
+  const applied = found.filter((x) => general?.applied?.includes(x));
+  const score = jobScore(general, terms, found, applied);
   const deductions =
     s.resume?.ats?.rows
       ?.filter((x) => x.advice)
@@ -14,7 +17,7 @@ export default function JobReview({ s, listing, go }) {
     <details className={listing ? "" : "box"}>
       <summary>
         {listing
-          ? "Compare résumé with this listing"
+          ? "Compare resume with this listing"
           : "Compare with a job description"}
       </summary>
       <p>
@@ -33,7 +36,7 @@ export default function JobReview({ s, listing, go }) {
       </label>
       {!s.resume ? (
         <button className="quiet" onClick={() => go("Resume Intelligence")}>
-          Upload a résumé first
+          Upload a resume first
         </button>
       ) : !terms.length ? (
         <p>
@@ -44,12 +47,30 @@ export default function JobReview({ s, listing, go }) {
       ) : (
         <>
           <h3>
-            {found.length} of {terms.length} recognized terms in your résumé
+            {found.length} of {terms.length} recognized terms in your resume
           </h3>
-          <p>
-            Keyword coverage is separate from the ATS estimate. Mentions may
-            include optional skills.
-          </p>
+          {score !== null ? (
+            <>
+              <h3>Job-specific ATS score · {score}/100</h3>
+              <p>
+                General quality {general.score}/100 (40%). Matched skills{" "}
+                {found.length}/{terms.length} (45%). Skills used in action
+                statements {applied.length}/{terms.length} (15%).
+              </p>
+              <p>
+                {applied.length
+                  ? "Applied skills: " + applied.join(", ")
+                  : "No matched skills found in action statements."}{" "}
+                Optional terms count equally. Years of experience and
+                eligibility need manual review.
+              </p>
+            </>
+          ) : (
+            <p>
+              Upload a detailed resume for a current general score before job
+              scoring.
+            </p>
+          )}
           {found.length > 0 && (
             <>
               <div className="tags">
@@ -77,7 +98,7 @@ export default function JobReview({ s, listing, go }) {
           )}
           <GuidanceAI
             key={JSON.stringify(terms)}
-            title="AI résumé tailoring"
+            title="AI resume tailoring"
             task="Help prepare an application for this role. Distinguish matched, absent and quiz-only terms. Prioritize two truthful edits. For a supplied bullet, suggest a concise rewrite using only stated facts. Ask for evidence rather than inventing metrics. Do not predict selection or assign an ATS score."
             context={{
               Position: listing?.Title || s.profile.Role || "Undecided",

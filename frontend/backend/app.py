@@ -1,12 +1,14 @@
 from flask import Flask, jsonify, request
 from accounts import setup
-import mentor, sources, recovery, verification
+import mentor, sources, verification
 from skills import evidence, sections, compatibility
 from werkzeug.exceptions import HTTPException
+import threading
 import subprocess
 import sys
 import os
 import sqlite3
+import storage
 from contextlib import closing
 from pathlib import Path
 
@@ -25,13 +27,18 @@ def ready():
             for table in ("users", "sessions", "limits", "password_resets", "feed_cache", "skill_checks", "quiz_attempts"):
                 db.execute(f"SELECT 1 FROM {table} LIMIT 0")
             db.rollback()
-    except (sqlite3.Error, OSError):
+        if app.config.get("ACCOUNT_URL"):
+            with closing(storage.connect(app.config)) as accounts:
+                accounts.execute("SELECT verified FROM users LIMIT 0")
+    except Exception:
         return jsonify(ready=False), 503
     return jsonify(ready=True)
 
 
 @app.errorhandler(HTTPException)
 def error(exc):
+    if exc.code == 413 and request.endpoint == "upload_resume":
+        return jsonify(message="Resume exceeds 5 MiB. Compress it or reduce the image size and retry."), 413
     return jsonify(message=exc.description), exc.code
 
 
@@ -81,6 +88,10 @@ def home():
     })
 
 
+# Docker runs one threaded Gunicorn worker. Bound peak memory across uploads.
+reader_slot = threading.BoundedSemaphore(1)
+
+
 @app.route("/api/upload-resume", methods=["POST"])
 def upload_resume():
 
@@ -98,35 +109,42 @@ def upload_resume():
             "message": "No file selected"
         }), 400
 
-    if not file.filename.lower().endswith(".pdf"):
-        return jsonify({
-            "status": "error",
-            "message": "Please upload a PDF file"
-        }), 400
-
-    if file.seek(0, os.SEEK_END) > 5 * 1024**2:
-        return jsonify(message="Choose a PDF up to 5 MiB."), 413
+    kind = Path(file.filename).suffix[1:].lower()
+    if kind not in ("pdf", "png", "jpg", "jpeg", "docx"):
+        return jsonify(message="Choose a PDF, JPG, JPEG, PNG or DOCX file."), 400
+    if len(file.filename) > 255:
+        return jsonify(message="Shorten the filename and try again."), 400
+    size = file.seek(0, os.SEEK_END)
+    if not size or size > 5 * 1024**2:
+        return jsonify(message="Choose a non-empty resume up to 5 MiB."), 413
     file.seek(0)
-    if file.read(5) != b"%PDF-":
-        return jsonify(message="Invalid PDF header"), 400
+    if kind == "pdf" and file.read(5) != b"%PDF-":
+        return jsonify(message="Invalid PDF header. Export a new PDF."), 400
     file.seek(0)
+    if not reader_slot.acquire(blocking=False):
+        return jsonify(message="Another resume is being read. Try again in a moment."), 429
     try:
-        worker = subprocess.run(
-            [sys.executable, "-I", str(Path(__file__).with_name("pdf_worker.py"))],
-            input=file.read(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            timeout=10, env={k: os.environ[k] for k in ("SystemRoot", "WINDIR", "TEMP", "TMP")
-                             if k in os.environ},
-        )
+        try:
+            worker = subprocess.run(
+                [sys.executable, "-I", str(Path(__file__).with_name("pdf_worker.py")), kind],
+                input=file.read(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                timeout=35, env={k: os.environ[k] for k in ("SystemRoot", "WINDIR", "TEMP", "TMP")
+                                 if k in os.environ},
+            )
+        finally:
+            file.close()
+            reader_slot.release()
         if worker.returncode == 10:
             return jsonify(message="Use an unlocked PDF with at most 15 pages."), 400
         if worker.returncode == 11 or worker.returncode < 0:
-            return jsonify(message="This PDF is too complex. Export a simpler text-based PDF."), 422
-        if worker.returncode:
-            return jsonify(message="Could not read the document. Export a new PDF and retry."), 422
+            return jsonify(message="Document too complex. Reduce the number of pages or resize images below 16 megapixels."), 422
+        if worker.returncode == 12:
+            return jsonify(message="The offline scan reader is unavailable. Try a searchable PDF or text DOCX."), 503
+        if worker.returncode == 13:
+            return jsonify(message="No readable text found. Try a sharper, upright image with good lighting or export a searchable document."), 422
+        if worker.returncode not in (0, 20, 21):
+            return jsonify(message="Could not open this file. Check its format or export a fresh, unlocked copy."), 422
         extracted_text = worker.stdout.decode("utf-8")
-
-        if not extracted_text.strip():
-            return jsonify(message="No readable text. Scanned images require OCR first. Export a searchable PDF."), 422
         text_lower = extracted_text.lower()
 
         proof = evidence(extracted_text)
@@ -180,9 +198,10 @@ def upload_resume():
         return jsonify({
             "status": "success",
             "filename": file.filename,
+            "ocr": worker.returncode in (20, 21), "partial_scan": worker.returncode == 21,
             "skills": detected_skills,
             "skill_count": len(detected_skills),
-            "ats": compatibility(extracted_text, detected_skills),
+            "ats": compatibility(extracted_text, detected_skills, worker.returncode in (20,21), worker.returncode == 21),
             "evidence": proof, "sections": sections(extracted_text),
             "preview": extracted_text[:12000], "truncated": len(extracted_text)>12000,
             "section_mentions": {"projects": bool(project_score), "certificates": bool(certification_score),

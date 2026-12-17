@@ -326,7 +326,7 @@ function Dashboard({ s, p, model: m, picks, go }) {
     checks = Object.entries(s.checks || {}),
     gaps = [...new Set([...m.weak, ...m.missing])];
   const [action, target, tab] = !a
-    ? ["Upload your résumé", resume]
+    ? ["Upload your resume", resume]
     : !s.assessment
       ? ["Take the five questions", "Career Assessment"]
       : !p.Role

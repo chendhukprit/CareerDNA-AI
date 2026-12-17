@@ -41,7 +41,7 @@ class Opportunities(DatabaseTest):
         client=app.test_client()
         url="/api/opportunities/refresh"
         self.assertEqual(client.post(url,headers=H,json={}).status_code,401)
-        client.post("/api/register",json=USER,headers=H)
+        self.enroll(client,json=USER,headers=H)
         item={**self.row,"Verified":datetime.now(timezone.utc).isoformat()}
         with patch.dict(opp.os.environ,LIVE_UPDATES="1"),patch("opportunities.collect",return_value=[item]) as collect:
             self.assertTrue(client.post(url,json={},headers=H).json["started"])

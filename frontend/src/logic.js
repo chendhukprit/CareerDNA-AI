@@ -147,7 +147,7 @@ export function plan({
     [
       "Apply",
       "Advanced",
-      "Tailor your résumé to one verified opening and record the deadline.",
+      "Tailor your resume to one verified opening and record the deadline.",
     ],
   );
   return {

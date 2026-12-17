@@ -65,35 +65,90 @@ def sections(text):
     return groups
 
 
-def compatibility(text, skills):
-    """General, text-only rubric. No job or employer matching."""
-    words = re.findall(r"\w+", text)
-    if len(words) < 50 or len(set(w.lower() for w in words)) < 25:
+
+def compatibility(text, skills, ocr=False, partial=False):
+    """Versioned text-only rubric. Each failed subcheck explains its own deduction."""
+    words = re.findall(r"\w+", text.lower())
+    if len(words) < 35 or len(set(words)) < 20:
         return None
-    def heading(names):
-        return bool(re.search(r"(?im)^[ \t]*(?:" + names + r")[ \t]*(?:$|[:|–-])", text))
-    education = heading("education|academic qualifications|academic background|educational qualifications|education and training|academics")
-    work = heading(r"(?:(?:work|professional|relevant) )?experience|(?:academic |personal |selected |technical )?projects?|internships?|employment history|work history")
-    skill_section = heading("(?:(?:technical|core|professional|relevant|key) )?skills|technologies|technical expertise|tech stack|core competencies|skills and tools")
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    lines = [s.strip(" \t\u2022-") for s in text.splitlines() if s.strip()]
+    unique = list(dict.fromkeys(" ".join(s.lower().split()) for s in lines if s))
+    duplicates = len([s for s in lines if s]) - len(unique)
+    damaged = sum(c == "\ufffd" or (not c.isprintable() and not c.isspace()) for c in text)
+    long_lines = sum(len(s)>170 for s in lines)
+    def heading(pattern):
+        return bool(re.search(r"(?im)^[ \t]*(?:"+pattern+r")\s*(?:[:|\u2013-]|$)",text))
+    study = heading("education|academic qualifications|academics|educational background")
+    work = heading("(?:(?:work|professional|relevant) )?experience|(?:academic |personal |technical )?projects?|internships?|employment history|coursework")
+    skill = heading("(?:(?:technical|core|key|professional) )?skills|technologies|technical expertise|tech stack|competencies")
+    degree = bool(re.search(r"\b(?:bachelor|master|diploma|b\.?\s?(?:tech|sc|ca|com|e\b)|m\.?\s?(?:tech|sc|ca)|phd|degree|university|college|school)\b",text,re.I))
+    cert = bool(re.search(r"(?im)^(?:.*\bcertified\b.+|(?:certifications?|certificates?)\s*[:\n]\s*\w.{6,})",text))
     email = bool(re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", text))
-    phone = any(9 <= len(re.sub(r"\D","",number)) <= 15
-                for line in lines if not re.search(r"\b(?:student id|roll no|registration number)\b",line,re.I)
-                for number in re.findall(r"(?<!\w)\+?\d[\d ().-]{7,}\d(?!\w)",line))
-    impact = any(re.search(r"\b(?:built|created|improved|reduced|increased|managed|delivered|automated|served|tested|processed|developed|designed|achieved|saved)\b", line, re.I)
-                 and re.search(r"\b(?!20\d\d\b)\d+(?:[.,]\d+)?(?:%|x\b|\s*(?:users?|hours?|clients?|records?|applications?|projects?|minutes?|seconds?|requests?|students?|tests?|ms|teams?|reports?|pages?|files?|customers?|rows?)\b)", line,re.I) for line in lines)
+    phone = any(9 <= len(re.sub(r"\D","",n)) <= 15 for s in lines
+                if not re.search(r"student id|roll no|registration number",s,re.I)
+                for n in re.findall(r"(?<!\w)\+?\d[\d ().-]{7,}\d(?!\w)",s))
+    action = re.compile(r"\b(built|designed|implemented|created|developed|launched|led|managed|analy[zs]ed|delivered|published|integrated|optimized|automated|tested|improved|reduced|increased|saved|served|processed|deployed|trained|maintained|wrote|evaluated|coordinated|researched|presented|organized|resolved|conducted|mentored|produced)\b")
+    metric = re.compile(r"\b(?!20\d\d\b)\d+(?:[.,]\d+)?\s*(?:%|x\b|(?:percent(?:age points)?|users?|hours?|clients?|records?|applications?|projects?|minutes?|seconds?|requests?|students?|tests?|ms|teams?|transactions?|samples?|customers?|people|reports?|files?|days?|pages?|datasets?)\b)")
+    # Lists and repeated words are not evidence of applying a technology.
+    def contribution(line):
+        terms = re.findall(r"[a-z0-9+#]+", line)
+        return (action.search(line) and len(terms) >= 5 and len(set(terms)) >= 5
+                and not any(line.count(sep) >= 3 for sep in (",", "|", ";"))
+                and not re.search(r"\b(\w+)(?:\s+\1){2,}\b", line))
+    examples = [s for s in unique if contribution(s)]
+    measured = [s for s in examples if metric.search(s)]
+    outcomes = [s for s in measured if re.search(r"\b(reduced|increased|improved|saved|cut|grew|lowered|faster|from|by|achieved)\b",s)]
+    vague = sum(bool(re.match(r"(?:i )?(?:worked on|helped|assisted|responsible for|involved in|familiar with)\b",s)) and not action.search(s) for s in unique)
+    applied = detect_skills("\n".join(examples))
+    applied = [name for name in applied if name in skills]
+    repeated = [name for name,rx in _PATTERNS if name in skills and
+                (len(rx.findall(text))>max(5,len(words)//25) or any(len(rx.findall(s))>=4 for s in unique))]
+    applied = [name for name in applied if name not in repeated]
+    doubled = len(re.findall(r"\b([a-z]{2,})\s+\1\b", text.lower()))
     rows = []
-    def check(label, weight, passed, advice, important=True):
-        rows.append(dict(label=label, possible=weight, points=weight if passed else 0,
-                         advice="" if passed else advice, important=important))
-    check("Readable text",15,"�" not in text and sum(c.isalpha() for c in text)/len(text)>.45,"Check extracted characters and export a searchable PDF with standard fonts.")
-    check("Email",8,email,"Include a professional email address.")
-    check("Phone",7,phone,"Check that your contact number is readable.")
-    check("Standard headings",10,sum([education,work,skill_section])>=2,"Use separate headings such as Education, Skills and Projects.")
-    check("Skills section",15,skill_section and bool(skills),"List skills you use under a Skills heading. Check spelling if terms were missed.")
-    check("Education",10,education,"Label your academic background with an Education heading.")
-    check("Experience or projects",15,work,"Add a Projects or Experience section describing your own contributions.")
-    check("Line structure",5,len(lines)>=6 and max(map(len,lines))<=500,"Check line breaks in the preview and split long blocks into bullets.",False)
-    check("Measurable actions",10,impact,"Where you have evidence, pair an action with its measurable outcome or scope.",False)
-    check("Concise content",5,100<=len(words)<=1000,"Add detail on your contributions." if len(words)<100 else "Trim repeated details and prioritize recent relevant work.",False)
-    return dict(score=sum(row["points"] for row in rows), rows=rows)
+    def add(label, checks):
+        possible = sum(weight for weight,_,_ in checks)
+        missed = [(weight,msg) for weight,passed,msg in checks if not passed]
+        rows.append(dict(label=label,possible=possible,points=possible-sum(n for n,_ in missed),
+                         advice=" ".join(f"-{n} {msg}" for n,msg in missed),
+                         important=sum(n for n,_ in missed)>=4))
+    add("Readability and parsing",[
+        (5,not damaged,f"{damaged} damaged characters. Export with embedded fonts."),
+        (5,len(set(words))>=40,f"Only {len(set(words))} distinct words. Check extraction and supply specific details."),
+        (5,not partial and sum(c.isalpha() for c in text)/len(text)>.45,
+         "A page was unclear or text contains mostly symbols. Review the preview.")])
+    add("Formatting and structure",[
+        (4,len(lines)>=6,f"Only {len(lines)} lines detected. Separate headings and bullets."),
+        (3,not long_lines,f"{long_lines} lines exceed 170 characters. Split dense paragraphs."),
+        (3,sum((skill,study,work))>=2,"Fewer than two standard headings found. Use Skills, Education or Projects.")])
+    add("Essential sections",[
+        (3,skill,"No clear skills heading. Label your technical skills."),
+        (4,work,"No clear projects, coursework or experience heading. Add one that applies."),
+        (3,study,"No education heading. Label your academic background.")])
+    breadth = len(set(skills) - set(repeated))
+    add("Skills and keyword quality",[
+        (min(8,2*breadth),True,""),
+        (max(0,8-2*breadth),breadth>=4,f"{breadth} recognized skills without excessive repetition. Name relevant tools you actually used."),
+        (4,len(applied)>=1,"No clear skill use in a specific action statement. Explain how you used a tool."),
+        (4,len(applied)>=2,"Fewer than two skills tied to actions. Link tools to concrete tasks."),
+        (4,bool(skills) and not repeated,("Excessive repetition of "+", ".join(repeated[:5])+". Remove keyword lists and duplicates.") if repeated else "No recognizable skill evidence.")])
+    add("Experience and projects",[
+        (6,bool(examples),"No concrete action of five or more words. Describe your contribution to a project or internship."),
+        (5,len(examples)>=2,f"{len(examples)} distinct action statements. Describe another contribution if applicable."),
+        (4,any(len(s.split())>=9 for s in examples),"No detailed action statement found. Include the problem, method and result.")])
+    add("Measurable achievements",[
+        (6,bool(measured),"No action with a number and unit. Include verified scope such as records processed."),
+        (5,bool(outcomes),"No quantified change found. Give a measured outcome if available."),
+        (4,len(measured)>=2,f"{len(measured)} quantified actions found. Support another result only if documented.")])
+    add("Education and certifications",[
+        (3,degree or cert,"No recognized qualification. Name your course or credential."),
+        (2,cert or (degree and bool(re.search(r"\b(?:19|20)\d{2}\b",text))),"No credential or dated education signal found. Add an accurate graduation year or certification.")])
+    add("Grammar and content quality",[
+        (2,not duplicates,f"{duplicates} repeated lines. Remove duplicates."),
+        (1,not doubled,f"{doubled} repeated word pairs. Proofread the text."),
+        (1,not vague,f"{vague} vague statements. Replace 'helped' or 'worked on' with your specific contribution."),
+        (1,80<=len(words)<=1000,f"{len(words)} words. Review the level of detail and remove filler.")])
+    add("Contact information",[(3,email,"No readable email. Include a professional address."),
+                                (2,phone,"No readable phone number. Check the digits and spacing.")])
+    return dict(version=2,score=sum(row["points"] for row in rows),rows=rows,
+                ocr=ocr,partial=partial,applied=applied)

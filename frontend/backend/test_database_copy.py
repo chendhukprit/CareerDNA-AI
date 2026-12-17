@@ -19,8 +19,8 @@ class CopyTest(DatabaseTest):
     def test_live_snapshot_and_recovery(self):
         client = self.app.test_client()
         headers = {"X-Career": "1"}
-        account = dict(email="student@example.test", password="temporary password", name="Student")
-        original = client.post("/api/register", json=account, headers=headers)
+        account = dict(email="student@example.org", password="temporary password", name="Student")
+        original = self.enroll(client, json=account, headers=headers)
         self.assertEqual(original.status_code, 200)
         with closing(sqlite3.connect(self.source)) as db:
             db.execute("PRAGMA journal_mode=WAL")

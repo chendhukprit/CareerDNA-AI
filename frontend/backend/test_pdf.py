@@ -25,7 +25,7 @@ class Extraction(DatabaseTest):
     def setUp(self):
         super().setUp()
         self.client=app.test_client()
-        self.client.post("/api/register",json=dict(email="pdf@example.org",password="a-long-test-pass",name="Test"),headers=self.headers)
+        self.enroll(self.client,json=dict(email="pdf@example.org",password="a-long-test-pass",name="Test"),headers=self.headers)
 
     def upload(self, stream):
         return self.client.post("/api/upload-resume",data={"resume":(stream,"sample.pdf")},headers=self.headers)

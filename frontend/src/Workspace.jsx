@@ -60,18 +60,19 @@ const legal = (
   <div className="legal">
     <details>
       <summary>Privacy policy</summary>We store account details, password
-      hashes, profile details, résumé filename, skill selections, quiz results
+      hashes, profile details, resume filename, skill selections, quiz results
       and learning progress on this server. Your account saves a private
-      extracted text preview until replacement or deletion. Original PDFs are
+      extracted text preview until replacement or deletion. Original files are
       processed transiently. When you send a request, the displayed AI provider
       receives your message and selected context. Google may use Gemini
       free-tier inputs and outputs to improve its products. Do not submit
       sensitive information. OpenAI may retain prompts under provider terms.
       Ollama is accessed through the configured server and may use remote
-      services depending on its configuration. Email recovery sends a code
-      through the configured mail provider. A session cookie keeps you signed in
-      for up to seven days. Delete your account in Profile. Old browser data and
-      prior uploads are separate.
+      services depending on its configuration. Email addresses are used for
+      login. Email ownership is not verified. Password recovery is currently
+      unavailable. A session cookie keeps you signed in for up to seven days.
+      Delete your account in Profile. Old browser data and prior uploads are
+      separate.
     </details>
     <details>
       <summary>Terms</summary>Use permitted materials only. Verify
@@ -85,7 +86,6 @@ function Welcome({ enter }) {
   const [mode, set] = useState(""),
     [visible, show] = useState(false),
     [address, remember] = useState(""),
-    [notice, inform] = useState(""),
     [err, error] = useState(""),
     [busy, wait] = useState(false);
   const reg = mode === "register";
@@ -93,7 +93,6 @@ function Welcome({ enter }) {
     set(next);
     show(false);
     error("");
-    inform("");
     if (!next) remember("");
   }
   return (
@@ -122,22 +121,13 @@ function Welcome({ enter }) {
               e.preventDefault();
               wait(true);
               error("");
-              inform("");
               try {
-                if (mode === "recover" || mode === "reset") {
-                  await api(mode, Object.fromEntries(new FormData(e.target)));
-                  switchMode(mode === "recover" ? "reset" : "login");
-                  inform(
-                    mode === "recover"
-                      ? "If registered, check your email for a code valid for 15 minutes."
-                      : "Password updated. Sign in again.",
-                  );
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                if (reg && data.password !== data.confirm) {
+                  error("Passwords must match.");
                   return;
                 }
-                enter(
-                  await api(mode, Object.fromEntries(new FormData(e.target))),
-                  reg,
-                );
+                enter(await api(mode, data), reg);
               } catch (ex) {
                 error(ex.message);
               } finally {
@@ -145,112 +135,80 @@ function Welcome({ enter }) {
               }
             }}
           >
-            <h2>
-              {reg
-                ? "Create your workspace"
-                : mode === "login"
-                  ? "Welcome back"
-                  : "Reset password"}
-            </h2>
+            <h2>{reg ? "Create your account" : "Welcome back"}</h2>
             {reg && (
               <label>
-                Name
+                Full Name
                 <input
                   name="name"
                   autoComplete="name"
                   required
-                  maxLength="80"
+                  maxLength={80}
                 />
               </label>
             )}
             <label>
-              Email
+              Email Address
               <input
-                autoComplete="email"
                 name="email"
                 type="email"
+                autoComplete="email"
                 required
+                maxLength={254}
                 value={address}
                 onChange={(e) => remember(e.target.value)}
-                readOnly={busy || mode === "reset"}
               />
             </label>
-            {mode === "reset" && (
+            <label>
+              Password
+              <input
+                name="password"
+                type={visible ? "text" : "password"}
+                autoComplete={reg ? "new-password" : "current-password"}
+                required
+                minLength={8}
+                maxLength={128}
+                placeholder={reg ? "At least 8 characters" : undefined}
+              />
+            </label>
+            {reg && (
               <label>
-                Reset code
-                <input name="code" required autoComplete="one-time-code" />
+                Confirm Password
+                <input
+                  name="confirm"
+                  type={visible ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                />
               </label>
             )}
-            {mode !== "recover" && (
-              <>
-                <label>
-                  {mode === "reset" ? "New password" : "Password"} · 12+
-                  characters
-                  <input
-                    name="password"
-                    autoComplete={
-                      mode === "login" ? "current-password" : "new-password"
-                    }
-                    type={visible ? "text" : "password"}
-                    required
-                    minLength="12"
-                    maxLength="128"
-                  />
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={visible}
-                    onChange={() => show(!visible)}
-                  />{" "}
-                  Show password
-                </label>
-              </>
-            )}
-            <p role="status" className="noticeText">
-              {notice}
-            </p>
-            <p role="alert">{err}</p>
-            <button disabled={busy}>
-              {reg
-                ? "Register"
-                : mode === "recover"
-                  ? "Email reset code"
-                  : mode === "reset"
-                    ? "Update password"
-                    : "Sign in"}
+            <label>
+              <input
+                type="checkbox"
+                checked={visible}
+                onChange={(e) => show(e.target.checked)}
+              />{" "}
+              Show password
+            </label>
+            {err && <p role="alert">{err}</p>}
+            <button type="submit" disabled={busy}>
+              {busy
+                ? reg
+                  ? "Creating account..."
+                  : "Logging in..."
+                : reg
+                  ? "Create Account"
+                  : "Login"}
             </button>
-            {mode === "reset" && (
-              <button
-                className="link"
-                type="button"
-                disabled={busy}
-                onClick={() => switchMode("recover")}
-              >
-                Request another code
-              </button>
-            )}
-            {mode === "login" && (
-              <button
-                className="link"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  switchMode("recover");
-                }}
-              >
-                Forgot password?
-              </button>
-            )}
             <button
               type="button"
               disabled={busy}
               className="link"
-              onClick={() => {
-                switchMode(reg || mode !== "login" ? "login" : "register");
-              }}
+              onClick={() => switchMode(reg ? "login" : "register")}
             >
-              {reg || mode !== "login" ? "Sign in" : "Create account"}
+              {reg ? "Already registered? Log in" : "Create an account"}
             </button>
           </form>
         </div>

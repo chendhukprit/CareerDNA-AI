@@ -84,7 +84,7 @@ export default function GuidanceAI({
         {history.length
           ? "Follow-up question"
           : resume
-            ? "Optional résumé bullet or question · remove personal details"
+            ? "Optional resume bullet or question · remove personal details"
             : "Optional question"}
         <textarea
           value={example}

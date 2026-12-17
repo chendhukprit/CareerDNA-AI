@@ -41,7 +41,7 @@ export function Introduction({ choose }) {
               [
                 Compass,
                 "Explore",
-                "Review the skills in your résumé or take five questions.",
+                "Review the skills in your resume or take five questions.",
               ],
               [
                 Layers,
@@ -69,7 +69,7 @@ export function Introduction({ choose }) {
         {[
           [
             Compass,
-            "Résumé intelligence",
+            "Resume intelligence",
             "Confirm each term against its source before saving.",
           ],
           [

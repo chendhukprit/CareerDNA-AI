@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 from accounts import api, limit
 from flask import g, current_app
 import opportunities
+import storage
+from contextlib import closing
 import live
 
 _cache = {}
@@ -49,8 +51,9 @@ def imported():
 @api.get("/sources")
 def sources():
     local=imported()
-    verified=opportunities.snapshot(g.db)
-    data=live.read(g.db) if os.getenv("LIVE_UPDATES","1")!="0" else {"items":[],"news":[],"registry":[]}
+    with closing(storage.local(current_app.config["DATABASE"])) as cache:
+        verified=opportunities.snapshot(cache)
+        data=live.read(cache) if os.getenv("LIVE_UPDATES","1")!="0" else {"items":[],"news":[],"registry":[]}
     items={r["Link"]:r for r in data["items"]}
     for item in local.get("items",[]):
         items[item["Link"]]=item

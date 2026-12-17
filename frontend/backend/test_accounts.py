@@ -18,7 +18,7 @@ class AccountTests(DatabaseTest):
         super().setUp()
         self.a=app.test_client()
         self.b=app.test_client()
-        self.assertEqual(self.a.post('/api/register',json=USER,headers=H).status_code,200)
+        self.assertEqual(self.enroll(self.a,json=USER,headers=H).status_code,200)
 
     def test_auth(self):
         self.assertEqual(self.b.get('/api/me').status_code,401)
@@ -33,7 +33,7 @@ class AccountTests(DatabaseTest):
         self.assertEqual(self.a.get('/api/me').status_code,401)
 
     def test_isolation(self):
-        self.b.post('/api/register',headers=H,json={**USER,'email':'b@example.org'})
+        self.enroll(self.b,headers=H,json={**USER,'email':'b@example.org'})
         data=self.a.get('/api/me').json
         data['state']['applications']=[{'Title':'private'}]
         for client,status in [(self.a,200),(self.a,409),(self.b,409)]:
@@ -63,34 +63,6 @@ class AccountTests(DatabaseTest):
             r.request.close()
             r.request.input_stream.close()
             self.assertEqual(r.status_code,status)
-
-    def test_recovery(self):
-        with patch("recovery.configured", return_value=True), patch("recovery.deliver") as send:
-            self.assertEqual(self.b.post('/api/recover',json=USER,headers=H).status_code,200)
-            args={**USER,'code':send.call_args.args[1],'password':'replacement-pass'}
-            for status in [200,400]:
-                self.assertEqual(self.b.post('/api/reset',json=args,headers=H).status_code,status)
-            self.assertEqual(self.a.get('/api/me').status_code,401)
-            self.assertEqual(self.b.post('/api/login',json=args,headers=H).status_code,200)
-
-    def test_recovery_failure_and_expiry(self):
-        with patch("recovery.configured",return_value=True), patch("recovery.deliver") as send:
-            initial=self.b.post('/api/recover',headers=H,json=USER)
-            expired_code=send.call_args.args[1]
-            self.assertNotIn(expired_code,initial.get_data(as_text=True))
-            import time
-            with patch("recovery.time.time",return_value=time.time()+901):
-                expired=self.b.post('/api/reset',headers=H,json={**USER,'code':expired_code})
-                self.assertEqual(expired.status_code,400)
-            send.side_effect=OSError("delivery failed")
-            failed=self.b.post('/api/recover',headers=H,json=USER)
-            failed_code=send.call_args.args[1]
-            unknown=self.b.post('/api/recover',headers=H,json={"email":"unregistered@example.org"})
-            self.assertEqual(initial.json,failed.json)
-            self.assertEqual(unknown.json,failed.json)
-            self.assertEqual(send.call_count,2)
-            self.assertEqual(self.b.post('/api/reset',headers=H,json={**USER,'code':failed_code}).status_code,400)
-            self.assertEqual(self.a.get("/api/me").status_code,200)
 
     def test_provider(self):
         with patch.dict(os.environ,AI_PROVIDER='openai',AI_KEY=''):

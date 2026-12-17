@@ -101,7 +101,7 @@ def start_quiz():
     order = [[index, rng.sample(range(3), 3)] for index in rng.sample(range(len(BANK[skill])), 5)]
     nonce = secrets.token_urlsafe(24)
     with g.db:
-        g.db.execute("INSERT OR REPLACE INTO quiz_attempts VALUES(?,?,?,?)",
+        g.db.execute("INSERT INTO quiz_attempts VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET nonce=excluded.nonce,expires=excluded.expires,payload=excluded.payload",
                      (g.user["id"], nonce, time.time()+1800, json.dumps([skill,order])))
     questions = []
     for index, choices in order:
@@ -122,7 +122,7 @@ def submit_quiz():
                            (g.user["id"],nonce,time.time())).fetchone()
         if not row:
             abort(409, "This attempt expired or was replaced. Start again.")
-        skill, order = json.loads(row[0])
+        skill, order = json.loads(row["payload"])
         feedback = []
         for (index, choices), selected in zip(order,answers):
             topic, prompt, options, explanation = BANK[skill][index]
@@ -131,6 +131,6 @@ def submit_quiz():
         score = sum(q["correct"] for q in feedback)
         result = dict(score=score, total=5, time=int(time.time()), weak=[q["topic"] for q in feedback if not q["correct"]],
                       demonstrated=[q["topic"] for q in feedback if q["correct"]])
-        g.db.execute("INSERT OR REPLACE INTO skill_checks VALUES(?,?,?)",
+        g.db.execute("INSERT INTO skill_checks VALUES(?,?,?) ON CONFLICT(uid,skill) DO UPDATE SET result=excluded.result",
                      (g.user["id"], skill, json.dumps(result)))
     return jsonify(skill=skill,result=result,feedback=feedback)

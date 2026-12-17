@@ -62,7 +62,7 @@ def validate_state(state):
             or not 0 <= resume["resume_score"] <= 100
             or not isinstance(resume.get("career_recommendation"), str)
             or not isinstance(resume.get("filename"), str)):
-        abort(400, "Invalid résumé analysis.")
+        abort(400, "Invalid resume analysis.")
     for field in ("preview", "truncated", "sections", "evidence", "text"):
         resume.pop(field, None)
     if (not strings(resume.get("detected", [])) or not isinstance(resume.get("uploaded",""),str)
@@ -72,8 +72,10 @@ def validate_state(state):
         abort(400, "Invalid preview.")
     ats = resume.get("ats")
     if ats is not None:
-        if not isinstance(ats,dict) or not isinstance(ats.get("rows"),list) or len(ats["rows"])!=10:
+        if not isinstance(ats,dict) or not isinstance(ats.get("rows"),list) or len(ats["rows"]) not in (9,10):
             abort(400, "Invalid ATS details.")
+        if not strings(ats.get("applied", [])):
+            abort(400, "Invalid skill evidence.")
         for row in ats["rows"]:
             if (not isinstance(row,dict) or not isinstance(row.get("label"),str)
                 or not isinstance(row.get("advice"),str) or type(row.get("possible")) is not int
@@ -83,7 +85,7 @@ def validate_state(state):
             abort(400, "Invalid ATS total.")
     excluded = resume.get("excluded", [])
     if not strings(excluded) or not set(excluded).issubset(resume["skills"]):
-        abort(400, "Review your selected résumé skills.")
+        abort(400, "Review your selected resume skills.")
     mentions = resume.get("section_mentions", {})
     if not isinstance(mentions, dict) or not all(type(v) is bool for v in mentions.values()):
-        abort(400, "Invalid résumé sections.")
+        abort(400, "Invalid resume sections.")
