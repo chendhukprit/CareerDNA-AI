@@ -17,7 +17,8 @@ class Postgres:
         import psycopg
         from psycopg.rows import dict_row
         self.db = psycopg.connect(url, autocommit=True, row_factory=dict_row,
-                                  sslmode="verify-full", sslrootcert="system", connect_timeout=10,
+                                  sslmode="verify-full", sslrootcert=os.getenv("PGSSLROOTCERT") or "system",
+                                  connect_timeout=10,
                                   prepare_threshold=None)
 
     def execute(self, sql, params=()):
@@ -48,10 +49,14 @@ def failure_kind(error):
     message = str(error).lower()
     for pattern, label in (
         (r"password authentication failed|invalid password|authentication failed", "authentication"),
-        (r"certificate|sslrootcert|tls|ssl|channel binding", "TLS verification"),
+        (r"weak sslmode|sslmode.*sslrootcert", "TLS option conflict"),
+        (r"root certificate.*(?:does not exist|not found|could not load|could not read)|could not load system root certificate", "CA bundle unavailable"),
+        (r"hostname mismatch|host name.*(?:does not match|doesn't match)|certificate.*does not match.*host", "certificate hostname mismatch"),
+        (r"certificate verify failed|unable to get local issuer|unable to verify the first certificate|self.signed certificate|unknown ca", "CA trust failure"),
         (r"could not translate host name|name or service not known|nodename nor servname", "DNS"),
         (r"timeout|timed out|connection refused|network is unreachable", "network"),
         (r"permission denied|insufficient privilege", "database permission"),
+        (r"certificate|sslrootcert|tls|ssl|channel binding", "TLS verification"),
     ):
         if re.search(pattern, message):
             return label

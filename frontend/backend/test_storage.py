@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from psycopg.conninfo import conninfo_to_dict
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 import storage
 
@@ -17,6 +17,29 @@ POOLED = (
 
 
 class HostedStorageTests(unittest.TestCase):
+    def test_tls_options_override_neon_url_without_weakening_verification(self):
+        with patch.dict(os.environ, {"PGSSLROOTCERT": "/etc/ssl/certs/ca-certificates.crt"}):
+            with patch("psycopg.connect") as connect:
+                storage.Postgres(POOLED)
+        args, kwargs = connect.call_args
+        options = conninfo_to_dict(make_conninfo(args[0], **{
+            key: kwargs[key] for key in ("sslmode", "sslrootcert")
+        }))
+        self.assertEqual(options["sslmode"], "verify-full")
+        self.assertEqual(options["sslrootcert"], "/etc/ssl/certs/ca-certificates.crt")
+        self.assertEqual(options["channel_binding"], "require")
+
+    def test_tls_errors_have_safe_specific_labels(self):
+        cases = {
+            "weak sslmode require may not be used with sslrootcert=system": "TLS option conflict",
+            "root certificate file does not exist": "CA bundle unavailable",
+            "server certificate does not match host name": "certificate hostname mismatch",
+            "SSL error: certificate verify failed": "CA trust failure",
+        }
+        for message, expected in cases.items():
+            with self.subTest(message=expected):
+                self.assertEqual(storage.failure_kind(ValueError(message)), expected)
+
     def test_schema_uses_direct_neon_host_and_preserves_options(self):
         original = conninfo_to_dict(POOLED)
         schema = conninfo_to_dict(storage.schema_url(POOLED))
