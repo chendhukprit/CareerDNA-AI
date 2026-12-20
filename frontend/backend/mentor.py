@@ -37,7 +37,8 @@ def gemini_settings(path=None):
     except FileNotFoundError:
         pass
     except (OSError, UnicodeError):
-        raise ValueError("Cannot read local Gemini configuration.") from None
+        if not os.environ.get("GEMINI_API_KEY"):
+            raise ValueError("Cannot read local Gemini configuration.") from None
     return {name: os.environ.get(name, values.get(name, "")).strip() for name in allowed}
 
 
@@ -55,9 +56,10 @@ def provider():
             settings = gemini_settings()
         except ValueError:
             return None
-        selected = settings["AI_PROVIDER"].lower() or "openai"
-        if selected == "gemini":
+        selected = settings["AI_PROVIDER"].lower()
+        if selected == "gemini" or (not selected and settings["GEMINI_API_KEY"]):
             return "Gemini" if settings["GEMINI_API_KEY"] else None
+        selected = selected or "openai"
     if not os.getenv("AI_MODEL", "").strip():
         return None
     if selected == "ollama":
@@ -105,7 +107,7 @@ def model_name(selected):
 
 def gemini_request(model, payload=None):
     settings = gemini_settings()
-    if not settings["GEMINI_API_KEY"] or settings["AI_PROVIDER"].lower() != "gemini":
+    if not settings["GEMINI_API_KEY"] or settings["AI_PROVIDER"].lower() not in ("", "gemini"):
         raise GeminiError(401)
     path = "/v1beta/models/" + quote(model, safe="")
     headers = {"x-goog-api-key": settings["GEMINI_API_KEY"]}
@@ -157,7 +159,7 @@ def generate(selected, messages):
 def probe():
     selected = provider()
     if not selected:
-        return False, "missing provider, model or credentials"
+        return False, "AI provider or credentials are missing from the server configuration."
     try:
         model = model_name(selected)
         if selected == "Gemini":
@@ -195,6 +197,8 @@ def health():
     if selected == "Gemini":
         return jsonify(ready=ready, provider=selected, model=model_name(selected),
                        message="" if ready else reason)
+    if selected is None:
+        return jsonify(ready=False, provider=None, message=reason)
     return jsonify(ready=ready, provider=selected)
 
 

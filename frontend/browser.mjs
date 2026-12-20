@@ -321,13 +321,24 @@ try {
   for (const share of [false, true]) {
     await page.getByLabel("Include my career profile").setChecked(share);
     const pending = page.waitForRequest((r) => r.url().endsWith("/api/mentor"));
-    await button("Improve with OpenAI");
-    assert.equal(
-      (await pending).postDataJSON().prompt.includes("Python"),
-      share,
-    );
+    await button("Generate with OpenAI");
+    const emailPrompt = (await pending).postDataJSON().prompt;
+    assert.equal(emailPrompt.includes("Python"), share);
+    assert.ok(emailPrompt.includes("Professor"));
+    assert.ok(emailPrompt.includes("May I request feedback?"));
     await show("AI-generated");
+    assert.match(await page.getByLabel("Editable result").inputValue(), /^Subject: /);
   }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text) => { window.__copiedResult = text; } },
+    });
+  });
+  const emailResult = await page.getByLabel("Editable result").inputValue();
+  await button("Copy result");
+  await page.getByText("Copied.", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.__copiedResult), emailResult);
   assert.equal(await page.locator(".subnav button").count(), 4);
   await button("Cover Letter Builder");
   await fill("Organization", "Sample");

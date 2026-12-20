@@ -31,6 +31,10 @@ with tempfile.TemporaryDirectory() as folder:
     def fake_provider(*args,**kwargs):
         if args[0].full_url.endswith("/models/mock"):
             return io.BytesIO(b'{"id":"mock"}')
+        payload = json.loads(args[0].data)
+        if "Professional Email Writer" in payload["messages"][-1]["content"]:
+            answer = "Subject: Request for feedback\n\nDear Professor,\n\nMay I request feedback?\n\nBest regards,\nStudent"
+            return io.BytesIO(json.dumps(dict(choices=[dict(message=dict(content=answer))])).encode())
         return io.BytesIO(json.dumps(dict(choices=[dict(message=dict(content='Test response'))])).encode())
     patch('mentor.urllib.request.urlopen',side_effect=fake_provider).start()
     from test_pdf import pdf

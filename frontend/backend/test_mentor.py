@@ -7,6 +7,7 @@ from app import app
 from test_accounts import H, USER
 from testbase import DatabaseTest
 import http.client
+import mentor
 
 
 class LocalModelTest(DatabaseTest):
@@ -117,3 +118,28 @@ class LocalModelTest(DatabaseTest):
                 result=self.client.post("/api/mentor",json=data,headers=H)
                 self.assertEqual(result.status_code,expected)
                 self.assertNotIn("fixture-secret",result.text)
+
+    def test_gemini_key_selects_provider_when_provider_setting_is_blank(self):
+        settings = dict(AI_PROVIDER="", GEMINI_API_KEY="fixture-secret", GEMINI_MODEL="")
+        with patch.dict(os.environ, settings), patch("mentor.gemini_settings", return_value=settings):
+            self.assertEqual(mentor.provider(), "Gemini")
+            with patch("mentor.gemini_request", return_value={
+                "name": "models/gemini-3.5-flash-lite",
+                "supportedGenerationMethods": ["generateContent"],
+            }):
+                result = self.client.get("/api/mentor/health")
+                self.assertEqual(result.json["provider"], "Gemini")
+                self.assertTrue(result.json["ready"])
+
+    def test_missing_configuration_has_actionable_health_message(self):
+        with patch.dict(os.environ, {"AI_PROVIDER": "unknown", "AI_MODEL": ""}):
+            result = self.client.get("/api/mentor/health")
+            self.assertFalse(result.json["ready"])
+            self.assertIn("server configuration", result.json["message"])
+
+    def test_server_environment_works_if_local_env_file_is_unreadable(self):
+        with patch.dict(os.environ, {"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "fixture-secret"}):
+            with patch("mentor.Path.open", side_effect=PermissionError):
+                settings = mentor.gemini_settings()
+        self.assertEqual(settings["AI_PROVIDER"], "gemini")
+        self.assertEqual(settings["GEMINI_API_KEY"], "fixture-secret")
